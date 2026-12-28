@@ -1,0 +1,29 @@
+name: Feature Request / 功能建议
+description: Suggest an enhancement or new capability for Keyfurl / 为 Keyfurl 提出功能改进建议
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请注意：出于安全与轻量化原则，Keyfurl 不支持执行 Shell/脚本/终端/自定义 URL Scheme，也不内置全盘模糊搜索、剪贴板历史或文本扩展。
+        Note: By design, Keyfurl never executes shell scripts, terminal commands, or custom URL schemes, and intentionally avoids full-disk fuzzy search, clipboard history, or text expansion.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / 使用场景
+      description: What workflow problem are you trying to solve? / 你希望解决什么使用场景或痛点？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / 建议方案
+      description: How would you like this feature to work in the GUI or HUD? / 你希望它在界面或浮窗中如何交互？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered / 其他替代方案
+      description: Optional notes on workarounds or trade-offs. / 可选的替代思路或权衡。

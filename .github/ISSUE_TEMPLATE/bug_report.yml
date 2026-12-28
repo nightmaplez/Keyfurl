@@ -1,0 +1,60 @@
+name: Bug Report / 问题反馈
+description: Report a bug or unexpected behavior in Keyfurl / 反馈 Keyfurl 的缺陷或异常行为
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先脱敏配置或日志中的个人路径与隐私信息。
+        Thank you for reporting an issue! Please remove any personal file paths or private URLs before posting.
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description / 问题描述
+      description: Clearly describe what happened and what you expected. / 清晰描述实际现象与预期行为。
+      placeholder: What went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce / 复现步骤
+      description: Minimal steps to reproduce the issue. / 最小复现步骤。
+      placeholder: |
+        1. Press ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Keyfurl Version / Keyfurl 版本
+      description: e.g. 1.0.0 (DMG / ZIP / Built from source)
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version & Chip / macOS 版本与芯片
+      description: e.g. macOS 15.2 (Apple Silicon) or macOS 14.7 (Intel)
+      placeholder: "macOS 15.x (Apple Silicon)"
+    validations:
+      required: true
+  - type: dropdown
+    id: accessibility
+    attributes:
+      label: Accessibility Permission / 辅助功能权限状态
+      options:
+        - Granted / 已授权
+        - Not granted / 未授权
+        - Toggled on but still unrecognized / 系统开关已开但应用未识别
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional Context / 补充信息
+      description: Optional screenshots (without private data) or sanitized config snippet. / 可选的脱敏截图或配置片段。

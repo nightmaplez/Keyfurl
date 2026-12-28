@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Test & Verify (macOS)
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect toolchain
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version || true
+
+      - name: Debug build & unit tests
+        run: |
+          swift build
+          swift test
+
+      - name: Release build & unit tests
+        run: |
+          swift build -c release
+          swift test -c release
+
+      - name: Offline smoke verification
+        run: bash Scripts/Smoke.sh offline
+
+      - name: Package and verify app bundle
+        run: make verify

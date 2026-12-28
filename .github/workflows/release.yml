@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag name to build (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Universal Release
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            tag="${{ inputs.tag }}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          version="${tag#v}"
+          plist_version="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          if [[ "$version" != "$plist_version" ]]; then
+            echo "Tag version ($version) does not match Info.plist ($plist_version)" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Run Release tests
+        run: |
+          swift test -c release
+          bash Scripts/Smoke.sh offline
+
+      - name: Build Universal DMG, ZIP and checksums
+        run: bash Scripts/release.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Generate Release notes
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          DMG="Keyfurl-${VERSION}-universal.dmg"
+          ZIP="Keyfurl-${VERSION}-universal.zip"
+          cat > release/NOTES.md <<EOF
+          ## Keyfurl ${VERSION}
+
+          Universal macOS binary (**Apple Silicon \`arm64\` + Intel \`x86_64\`**), requires **macOS 14.0+**.
+
+          ### Downloads
+
+          - \`${DMG}\` — Recommended installer disk image (drag \`Keyfurl.app\` to \`Applications\`)
+          - \`${ZIP}\` — Archive packaged with \`ditto\` preserving macOS code signature and metadata
+          - \`SHA256SUMS.txt\` — SHA-256 checksums for verification
+
+          ### First Launch on macOS (Ad-hoc Signed)
+
+          This release is **ad-hoc signed** and has **not** been notarized with an Apple Developer ID certificate. On first launch, macOS Gatekeeper may block the app or show a warning.
+
+          1. Drag \`Keyfurl.app\` into \`/Applications\`.
+          2. Remove the download quarantine attribute in Terminal:
+             \`\`\`sh
+             xattr -cr /Applications/Keyfurl.app
+             \`\`\`
+             Alternatively, open **System Settings → Privacy & Security** after attempting to launch and click **Open Anyway**.
+          3. Prefer building locally? Run \`make app && open dist/Keyfurl.app\` from source.
+
+          ---
+
+          ### 首次打开说明（未经过 Apple 公证）
+
+          本发行包采用开源 **ad-hoc 签名**，未经 Apple Developer ID 公证。首次打开时 macOS Gatekeeper 可能会拦截或提示“无法验证开发者 / 已损坏”。
+
+          1. 将 \`Keyfurl.app\` 拖入「应用程序（\`/Applications\`）」。
+          2. 在终端执行以下命令清除下载隔离属性：
+             \`\`\`sh
+             xattr -cr /Applications/Keyfurl.app
+             \`\`\`
+             或在尝试打开后，前往 **系统设置 → 隐私与安全性** 点击 **仍要打开**。
+          3. 也可以直接拉取源码本地构建：\`make app && open dist/Keyfurl.app\`。
+
+          ### Checksums (\`SHA256SUMS.txt\`)
+
+          \`\`\`
+          $(cat release/SHA256SUMS.txt)
+          \`\`\`
+          EOF
+
+      - name: Create or update Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          ASSETS=(
+            "release/Keyfurl-${VERSION}-universal.dmg"
+            "release/Keyfurl-${VERSION}-universal.zip"
+            "release/SHA256SUMS.txt"
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "Keyfurl ${TAG}" --notes-file release/NOTES.md
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --draft \
+              --title "Keyfurl ${TAG}" \
+              --notes-file release/NOTES.md
+          fi

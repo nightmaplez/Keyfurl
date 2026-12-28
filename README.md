@@ -1,0 +1,180 @@
+<p align="center">
+  <img src="Assets/Brand/keyfurl-logo.png" width="112" alt="Keyfurl">
+</p>
+
+<h1 align="center">Keyfurl</h1>
+
+<p align="center">
+  面向 macOS 14+ 的轻量原生菜单栏启动器：组合键直达目标，或展开无焦点引导菜单逐级浏览应用、网站、文件与工作区。
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple" alt="macOS 14.0+">
+  <img src="https://img.shields.io/badge/Arch-Universal%20(Apple%20Silicon%20%26%20Intel)-4A5568" alt="Universal Binary">
+  <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+">
+  <img src="https://img.shields.io/badge/Dependencies-Zero%20Runtime-2E7D32" alt="Zero Runtime Dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/hero.png" alt="Keyfurl 引导键菜单与全局快捷键直达应用和网站" width="100%">
+</p>
+
+---
+
+## 为什么选择 Keyfurl
+
+Keyfurl 使用纯原生 SwiftUI、AppKit 与 macOS 系统服务构建，**运行时零第三方依赖**，全部配置均可在图形界面中完成，核心设计始终围绕**不抢夺前台焦点、即时响应、配置安全与清晰的隐私边界**。
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Keyfurl 交互演示" width="92%">
+</p>
+
+## 核心特性
+
+- **双路径启动体验**：
+  - **引导键菜单（Leader Menu）**：默认按下 `⌥ Space`（可选配置双击单个修饰键）弹出不抢焦点的毛玻璃浮窗，用单键或方向键逐级浏览多达 8 层分组；按 `/` 可实时搜索当前场景的所有菜单动作并显示完整键序。
+  - **直达全局快捷键（Direct Shortcuts）**：为常用应用、文件、文件夹、网站或工作区绑定全局热键，支持 Hyper 组合（`⌃⌥⇧⌘` + 主键）。多个动作可**共享同一快捷键**，按当前前台应用自动筛选——仅 1 项匹配时直接触发，多项匹配时弹出支持分页的数字选择面板。
+- **多场景、生效范围与免打扰**：
+  - 支持最多 32 个独立场景（如「日常」「开发」「演示」），可在引导菜单根层按 `Tab` 或在菜单栏即时切换。
+  - 直达快捷键可按前台应用设置「全局」「仅在指定应用」或「排除指定应用」，支持保存前实时预演与菜单栏「直达键状态」逐项诊断。
+  - 全局免打扰名单：指定应用处于前台时自动暂停快捷键，切出后自动恢复，与手动暂停互不干扰。
+- **按住预览、多窗口轮换与工作区**：
+  - **按住预览（Quick Peek）**：按住应用直达键超过 140ms 临时切出目标应用，松手自动返回原先前台窗口。
+  - **智能切换与窗口轮换**：应用在前台时再次触发自动隐藏，或开启「同应用多窗口轮换」在当前桌面的普通窗口间循环切换。
+  - **工作区（Workspaces）**：一键按序打开最多 12 个应用、网页、文件或文件夹，支持从已有动作批量检索添加。
+- **网站、浏览器分流与动态查询**：
+  - 支持指定 Safari、Chrome、Arc、Brave、Edge、Firefox、Orion 打开特定网址；Chrome / Brave / Edge 支持选取已校验的本机 Profile 与请求隐私窗口。
+  - 支持 `{input}`（无焦点悬浮输入）、`{clipboard}`（纯文本剪贴板）与 `{selection}`（当前选区）动态查询模板，触发时按 UTF-8 百分号编码后安全拼入查询参数。
+- **原生双语、深浅主题与自定义图标**：
+  - 内置简体中文 / English 即时切换与跟随系统 / 浅色 / 深色外观模式。
+  - 支持从本机图片自由裁剪 128×128 PNG 缩略图，自动图标网站按需缓存 HTTPS `/favicon.ico`。
+
+<p align="center">
+  <img src="docs/assets/settings-zh-en.png" alt="Keyfurl 简体中文浅色与 English 深色设置界面对比" width="100%">
+</p>
+
+---
+
+## 隐私与安全边界
+
+Keyfurl 坚持最小权限原则与透明边界：
+
+- **禁止任意命令执行**：不提供 Shell、脚本、终端调用、AppleScript 或自定义 URL Scheme 执行入口；启动应用、文件或文件夹前均解析符号链接并复核真实类型，拒绝可执行脚本与伪装目标。
+- **绝不静默监听或外传**：不接入任何统计分析或联网遥测；单键拦截仅在浮窗展开且辅助功能已授权时临时激活，不记录、不持久化按键历史；剪贴板与选区内容仅在显式触发对应动态查询时读取一次，绝不落盘。
+- **数据本机优先与原子备份**：配置以 UTF-8 JSON 格式原子写入 `~/Library/Application Support/Keyfurl/config.json`（当前格式 `schemaVersion: 5`）。旧版自动升级前会先在同目录保留原件备份（`config-v<源版本>-<UUID>.bak`），损坏或未来版本进入只读保护，绝不覆盖原文件。
+
+---
+
+## 安装与首次打开
+
+### 1. 下载发行版（推荐）
+
+前往 GitHub [Releases](../../releases) 页面下载最新版本的通用架构包（同时支持 **Apple Silicon** 与 **Intel** Mac，要求 **macOS 14.0 Sonoma 或更高版本**）：
+
+- `Keyfurl-<version>-universal.dmg`：打开镜像后将 `Keyfurl.app` 拖入 `Applications` 文件夹。
+- `Keyfurl-<version>-universal.zip`：解压后将 `Keyfurl.app` 移入 `/Applications`。
+
+> [!NOTE]
+> **关于开源版代码签名（Ad-hoc 签名 / 未公证）**
+>
+> 本仓库自动发布的预编译包使用开源 ad-hoc 签名，尚未经 Apple Developer ID 公证。macOS Gatekeeper 首次打开下载的应用时可能提示「无法验证开发者」或「已损坏，无法打开」。
+>
+> 请先将 `Keyfurl.app` 移至 `/Applications`，然后在终端执行以下命令清除下载隔离属性后再打开：
+>
+> ```sh
+> xattr -cr /Applications/Keyfurl.app
+> open /Applications/Keyfurl.app
+> ```
+>
+> 或者打开「系统设置 → 隐私与安全」，在底部安全性区域点击「仍要打开」放行。
+
+### 2. 首次启动与辅助功能权限
+
+首次启动会载入一套可直接体验的默认示例，并展示权限引导页：
+
+| 操作 | 默认示例 |
+| --- | --- |
+| 展开引导菜单 | `⌥ Space` |
+| 切换 Safari | `⌥ Space` → `A` → `S` |
+| 打开 GitHub | `⌥ Space` → `W` → `G` |
+| 打开下载目录 | `⌥ Space` → `D` |
+| 切换计算器 | `⌃ ⌥ C` |
+| 切换提醒事项 | `⌃ ⌥ R` |
+
+未授予辅助功能权限时，全局直达快捷键和鼠标点击引导菜单仍可正常工作；授权后解锁单键键盘导航、菜单搜索、多窗口轮换、双击修饰键与 `{selection}` 选区读取。
+
+<details>
+<summary>系统开关已开启，但仍无法用键盘导航？</summary>
+
+移动应用位置或更换版本签名后，macOS 可能仍保留旧副本的权限记录：
+
+1. 打开 Keyfurl「通用设置」，点击「在访达中显示当前应用」确认当前运行副本路径。
+2. 打开「系统设置 → 隐私与安全 → 辅助功能」（macOS 27 为「设备控制和数据访问」）。
+3. 选中旧的 Keyfurl 条目并点减号 `-` 移除，再点加号 `+` 重新添加当前 `/Applications/Keyfurl.app` 并开启开关。
+4. 返回 Keyfurl 看到「辅助功能已授权」即可正常使用单键导航。
+
+若浮窗提示「安全输入已开启」，请先离开密码输入框或其他安全输入环境再展开菜单。
+
+</details>
+
+---
+
+## 常用交互速查
+
+- **菜单导航**：展开引导菜单后按对应单键直达或进入分组，也可用 `↑` `↓` 移动、`↩` 确认、`→` 进入分组、`←` / `⌫` 返回上一级、`Esc` 或点击外部收起。
+- **菜单搜索**：在引导菜单任意层级按 `/` 或点放大镜，输入空格分隔的关键词（如 `网站 gh`）按动作名称与分组路径检索。
+- **拖拽整理**：在设置侧栏中可跨层拖拽菜单项或整个分组，或使用「按键查找」录制单键/组合键精确定位冲突项；修改已有菜单项遇到同级键冲突时支持一键互换按键。
+- **自定义图标**：在动作检查器的「图标」行点击「选择图片…」，支持本地 PNG/JPEG/HEIC/WebP/GIF/TIFF 交互式方形裁剪。
+- **安全导入**：导入配置前通过导入预览逐项核对引导键、双击修饰键、免打扰名单、场景以及接收剪贴板/选区的主机，确认后才整体替换。
+
+---
+
+## 从源码构建与验证
+
+要求 macOS 14+ 及 Swift 5.9+ 工具链（Xcode 或独立 Command Line Tools 均可，无需第三方依赖）。
+
+### 日常本地构建
+
+```sh
+git clone https://github.com/nightmaplez/Keyfurl.git
+cd Keyfurl
+
+# 构建当前架构 Release 应用包（dist/Keyfurl.app）
+make app
+open dist/Keyfurl.app
+```
+
+> 长期在同一台 Mac 上调试时，建议在钥匙串创建本地签名身份并固定应用路径，通过 `make app SIGN_IDENTITY="YourSigningIdentity"` 保持签名稳定，避免每次重编译反复授予辅助功能权限。
+
+### 运行测试与包校验
+
+```sh
+# 运行 KeyfurlCore 单元测试（仅有 Command Line Tools 时会自动缓存官方 swift-corelibs-xctest）
+make test
+
+# 离线冒烟验证（使用隔离临时配置，不触发真实应用或网址）
+bash Scripts/Smoke.sh offline
+
+# 校验应用包结构、plist、签名、测试框架隔离及全部图标资源
+make verify
+```
+
+### 构建通用架构（Universal Binary）发行包
+
+```sh
+# 分别编译 arm64 与 x86_64 后合并为 Universal Binary，并生成 .zip、.dmg 与 SHA256SUMS.txt
+bash Scripts/release.sh
+```
+
+输出文件位于 `release/` 目录（默认 ad-hoc 签名；也可通过 `SIGN_IDENTITY="Developer ID Application: ..."` 传入正式签名身份）。
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。版本变更记录请见 [CHANGELOG.md](CHANGELOG.md)。

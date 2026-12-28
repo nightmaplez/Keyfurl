@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Keyfurl</title>
+  <defs>
+    <linearGradient id="graphite" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#2D3036"/>
+      <stop offset="1" stop-color="#0D0E10"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#5D636C"/>
+      <stop offset="1" stop-color="#26292F"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1="0" y1="0" x2="0.1" y2="1">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F4FB"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#graphite)" stroke="url(#edge)" stroke-width="4"
+        d="M385 100 H639 C738 100 786 100 833 128 C860 143 881 164 896 191 C924 238 924 286 924 385
+           V639 C924 738 924 786 896 833 C881 860 860 881 833 896 C786 924 738 924 639 924
+           H385 C286 924 238 924 191 896 C164 881 143 860 128 833 C100 786 100 738 100 639
+           V385 C100 286 100 238 128 191 C143 164 164 143 191 128 C238 100 286 100 385 100Z"/>
+  <g transform="translate(10 -10)">
+    <path fill="#98A2B1"
+          d="M242 547 V286 A52 52 0 0 1 294 234 H378 C403 234 422 249 428 269
+             Q430 277 426 284 L270 554 Q266 560 258 560 H255 Q242 560 242 547Z"/>
+    <path fill="#BEC7D4"
+          d="M301 553 L451.59 291.79 A52 52 0 0 1 522.63 272.75 L595.37 314.75
+             C616 327 625 349 621 369 Q620 377 613 381 L306 559 Q295 564 301 553Z"/>
+    <path fill="#DFE5EE"
+          d="M366 555 L630.21 401.59 A52 52 0 0 1 701.25 420.63 L743.25 493.37
+             C755 514 752 535 739 552 Q732 560 722 560 H368 Q357 560 366 555Z"/>
+    <rect x="242" y="586" width="540" height="188" rx="52" fill="url(#porcelain)"/>
+    <path d="M344 654 V706 H680 V654" fill="none" stroke="#141619" stroke-width="36"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

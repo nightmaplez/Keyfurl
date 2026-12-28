@@ -1,0 +1,44 @@
+# Swift & Xcode build artifacts
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcodeproj
+*.xcworkspace
+
+# Local distribution & release outputs
+dist/
+release/
+*.dmg
+*.zip
+SHA256SUMS.txt
+
+# Signing & provisioning files
+*.provisionprofile
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+*.key
+
+# AI assistant & local internal documentation
+AGENTS.md
+CLAUDE.md
+PERFORMANCE.md
+.claude/
+.cursor/
+.cursorrules
+.codex/
+.gemini/
+.windsurfrules
+.aider*
+
+# OS & editor temporary files
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+*.log
+.idea/
+.vscode/

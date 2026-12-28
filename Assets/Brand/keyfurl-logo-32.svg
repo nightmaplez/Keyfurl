@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#2D3036"/>
+      <stop offset="1" stop-color="#0D0E10"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="26" height="26" rx="6" fill="url(#plate)"/>
+  <path fill="#98A2B1" d="M7 16 V8 Q7 6 9 6 H11.5 Q13 6 13 7.5 L8 16.5 Q7 17.75 7 16Z"/>
+  <path fill="#BEC7D4" d="M9.75 15.75 L14.25 8 Q15 6.5 16.5 7.25 L19.5 9 Q20.5 9.75 20 10.5 L10.25 16.25 Q9 17 9.75 15.75Z"/>
+  <path fill="#DFE5EE" d="M12 16.5 L21 11.25 Q22.5 10.5 23.25 12 L24.5 14.25 Q25.5 16 24 17 H12.25 Q11 17 12 16.5Z"/>
+  <rect x="7" y="18" width="18" height="6" rx="1.75" fill="#FFFFFF"/>
+  <path d="M10.75 20 V22.25 H21.25 V20" fill="none" stroke="#141619" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
