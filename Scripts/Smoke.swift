@@ -86,6 +86,13 @@ enum Smoke {
         let editor = SettingsState(model: model)
         precondition(editor.draft == group && !editor.global)
         precondition(editor.canPreviewShortcut && editor.acceptsExternalDrop)
+        editor.draft.key = nil
+        precondition(editor.canSave && editor.canPreviewShortcut && !editor.global)
+        editor.draft.shortcut = nil
+        precondition(!editor.canSave && editor.bindingIssue != nil)
+        editor.draft.key = "f"
+        precondition(editor.canSave && editor.bindingIssue == nil)
+        editor.cancelChanges()
         let website = NSItemProvider(object: URL(string: "https://example.org/doc")! as NSURL)
         website.suggestedName = "文档"
         precondition(!editor.receiveDrop([website, website], at: .root))
@@ -149,6 +156,18 @@ enum Smoke {
         defer { model.shutDown() }
         model.togglePause()
         let editor = SettingsState(model: model)
+        editor.create(.group)
+        editor.draft.name = "仅直达"
+        precondition(!editor.canSave && editor.bindingIssue != nil)
+        editor.draft.shortcut = .init(key: "t", modifiers: [.option])
+        precondition(editor.canSave && !editor.global)
+        let created = editor.draft
+        editor.save()
+        let updated = try ConfigStore.load(from: location)
+        precondition(updated.menu.last == created && updated.hotkeys.isEmpty && !editor.dirty)
+        guard let ticket = editor.beginDrag(created) else { preconditionFailure("仅直达分组应支持菜单内拖动") }
+        precondition(editor.acceptsDrag(over: other) && editor.finishDrag(ticket, to: .inside(other.id)))
+        precondition(editor.draft == created && editor.parent == other.id && editor.expanded.contains(other.id))
         editor.select(child)
         editor.draft.name = "改名"
         precondition(editor.keepsOccupiedBinding && editor.bindingIssue == nil && editor.canSave)

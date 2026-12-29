@@ -14,7 +14,16 @@ struct Recorder: View {
     }
 
     var body: some View {
-        KeyRecorder(model: editor.model, onRecord: receive, onIssue: { editor.recordingIssue = $0 }, content: button)
+        HStack(spacing: 8) {
+            KeyRecorder(model: editor.model, onRecord: receive, onIssue: { editor.recordingIssue = $0 }, content: button)
+            if editor.page == .entry, editor.draft.kind == .group, !symbols.isEmpty {
+                IconButton(symbol: "xmark.circle", title: groupShortcut ? tr("清除直达快捷键") : tr("清除菜单单键")) {
+                    if groupShortcut { editor.draft.shortcut = nil }
+                    else { editor.draft.key = nil }
+                    editor.recordingIssue = nil
+                }.disabled(editor.model.recording)
+            }
+        }
     }
 
     private func button(pressed: [String]?, start: @escaping () -> Void) -> some View {

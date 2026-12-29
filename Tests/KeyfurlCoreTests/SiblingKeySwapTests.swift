@@ -36,6 +36,27 @@ final class SiblingKeySwapTests: XCTestCase {
         XCTAssertEqual(config, expected)
     }
 
+    func testShortcutOnlySiblingNeitherBlocksNorParticipatesInSwap() throws {
+        let group = Entry(name: "仅直达", shortcut: .init(key: "g", modifiers: [.option]))
+        var config = Config(menu: [website, group, app])
+        var draft = BindingDraft(website)
+        draft.entry.key = "a"
+        XCTAssertEqual(draft.swapCandidate(in: config), app)
+        draft.confirmSwap(in: config)
+        XCTAssertNil(draft.issue(in: config, occupied: []))
+        try config.swapSiblingKey(of: website.id, with: "a")
+        XCTAssertEqual(config.menu.map(\.key), ["a", nil, "s"])
+        XCTAssertEqual(config.menu[1], group)
+        try ConfigStore.validate(config)
+
+        var unkeyed = BindingDraft(group)
+        unkeyed.entry.key = "s"
+        XCTAssertNil(unkeyed.swapCandidate(in: config))
+        unkeyed.confirmSwap(in: config)
+        XCTAssertNotNil(unkeyed.issue(in: config, occupied: []))
+        assertRejected(config, id: group.id, key: "s")
+    }
+
     func testGroupAndActionKeepSubtreeAndOrder() throws {
         let group = Entry(name: "收藏", key: "f", children: [Entry(name: "搜索", key: "a", children: [website])])
         var config = Config(menu: [group, app])

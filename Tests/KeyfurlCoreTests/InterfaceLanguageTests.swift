@@ -24,6 +24,9 @@ final class InterfaceLanguageTests: XCTestCase {
         let name = "Safari · 100%"
         XCTAssertEqual(english.text("添加当前应用（\(name)）…"), "Add Current App (Safari · 100%)…")
         XCTAssertEqual(english.text("打开分组「\(name)」"), "Open group “Safari · 100%”")
+        XCTAssertEqual(english.text("请至少绑定菜单单键或直达快捷键。"), "Assign a menu key, a direct shortcut, or both.")
+        XCTAssertEqual(english.text("清除菜单单键"), "Clear menu key")
+        XCTAssertEqual(english.text("点选"), "Click")
         let added = 1, invalid = 2, duplicates = 3, excess = 4
         let summary = english.text("已添加 \(added) 项，跳过无效 \(invalid) 项、重复 \(duplicates) 项、超限 \(excess) 项。")
         XCTAssertEqual(summary, "Added 1. Skipped 2 invalid, 3 duplicate, and 4 over the limit. ")

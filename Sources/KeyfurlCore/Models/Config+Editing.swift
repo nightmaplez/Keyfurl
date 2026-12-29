@@ -3,6 +3,11 @@ import Foundation
 public extension Entry {
     /// 分组可同时拥有单键和组合键，始终属于菜单树。
     var isDirectAction: Bool { kind != .group && shortcut != nil }
+
+    internal var groupBindingIssue: String? {
+        guard kind == .group, key == nil, shortcut == nil else { return nil }
+        return tr("请至少绑定菜单单键或直达快捷键。")
+    }
 }
 
 /// 暂存绑定转换和同级换键，确认保存前不改动配置。
@@ -72,6 +77,7 @@ public struct BindingDraft {
     }
 
     public func issue(in config: Config, occupied: Set<Shortcut>) -> String? {
+        if let issue = entry.groupBindingIssue { return issue }
         if let shortcut = entry.shortcut {
             if occupied.contains(shortcut), !ConflictDetector.keepsBinding(self, in: config) {
                 return tr("这个组合已由 macOS 使用，请换一个组合。")
@@ -104,7 +110,8 @@ private extension Array where Element == Entry {
         var source: Int?
         var target: Int?
         for (index, item) in enumerated() {
-            guard let current = item.key, !item.isDirectAction, KeyMap.code(for: current) != nil,
+            guard let current = item.key else { continue }
+            guard !item.isDirectAction, KeyMap.code(for: current) != nil,
                   used.insert(current).inserted else { return nil }
             if item.id == id { source = index }
             if current == key { target = index }

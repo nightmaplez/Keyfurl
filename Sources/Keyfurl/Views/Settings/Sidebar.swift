@@ -204,7 +204,7 @@ struct Sidebar: View {
             let matches = BindingLookup.matches(for: shortcut, in: editor.config)
             if matches.isEmpty { emptySection(global: global) }
             ForEach(matches) { match in
-                let keys = match.groups.compactMap(\.key).map(KeyMap.label(for:)).joined(separator: " → ")
+                let keys = match.groupSequence
                 SidebarRow(editor: editor, item: match.entry, path: keys.isEmpty ? "" : "\(keys) · \(match.path)",
                            parentDisabled: match.groups.contains { !$0.enabled })
                     .id(match.id)
@@ -275,7 +275,7 @@ private struct SidebarRow: View {
                     EntryIcon(entry: item, size: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).font(.system(size: 13, weight: selected ? .semibold : .regular))
-                        if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondary) }
+                        if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondary).help(path) }
                     }.lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
                     if !item.enabled || parentDisabled { Image(symbol: "pause.fill", size: 10) }

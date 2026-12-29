@@ -37,8 +37,8 @@ Built natively with SwiftUI, AppKit, and macOS system services with **zero third
 ## Key Features
 
 - **Dual Launch Workflows**:
-  - **Leader Menu**: Press `⌥ Space` (or an optional double-tap modifier) to show a non-activating translucent HUD and navigate nested groups up to 8 levels deep using single keys or arrow keys. Press `/` to search menu actions across the active profile with full key sequences.
-  - **Direct Global Shortcuts**: Bind global hotkeys—including Hyper combinations (`⌃⌥⇧⌘` + key)—to apps, files, folders, websites, and workspaces. Groups can keep their menu key and also have a shortcut that opens the submenu directly. Groups and actions can **share the same shortcut**. One match for the frontmost app opens immediately. Multiple matches appear in a paginated numeric palette.
+  - **Leader Menu** — Press `⌥ Space` (or an optional double-tap modifier) to show a non-activating translucent HUD and navigate nested groups up to 8 levels deep using single keys, arrow keys, or the mouse. Press `/` to search menu actions across the active profile and see their full paths.
+  - **Direct Global Shortcuts** — Bind global hotkeys—including Hyper combinations (`⌃⌥⇧⌘` + key)—to apps, files, folders, websites, and workspaces. Groups can use a menu key, a direct shortcut, or both. Groups and actions can **share the same shortcut**. One match for the frontmost app opens immediately. Multiple matches appear in a paginated numeric palette.
 - **Drag to Add & Add Current App** — Drop an app, file, folder, HTTP(S) URL, or `.webloc` onto the Settings sidebar, or choose **Add Current App…** from the menu bar. Record a key and save the draft to apply the change.
 - **Profiles, App Scopes & Do Not Disturb**:
   - Organize up to 32 profiles (e.g. *Daily*, *Development*, *Presentation*) and switch on the fly via `Tab` at the HUD root or from the menu bar.
@@ -67,7 +67,7 @@ Keyfurl is intentionally constrained to stay predictable and safe:
 
 - **No Arbitrary Command Execution**: No shell commands, scripts, terminal launchers, AppleScript execution, or custom URL schemes. Every app, file, and folder target resolves symlinks and verifies its real type before launch, blocking executable scripts and disguised wrappers.
 - **Zero Telemetry & Minimal Event Access**: No analytics or background tracking. Single-key capture runs only while the HUD or palette is open and Accessibility is granted; keystrokes are never logged or persisted. Clipboard and selection values are read only on demand when a dynamic query fires.
-- **Safe Atomic Configuration**: Stored as formatted UTF-8 JSON at `~/Library/Application Support/Keyfurl/config.json` (currently `schemaVersion: 6`). Upgrading legacy configs (`v1`–`v5`) verifies a byte-for-byte backup (`config-v<source>-<UUID>.bak`) before atomic replacement and preserves the original modification time. Earlier versions cannot declare group shortcuts, group scopes, or path placeholders. Failed upgrades, unverifiable reads, and future versions stay read-only.
+- **Safe Atomic Configuration** — Stored as formatted UTF-8 JSON at `~/Library/Application Support/Keyfurl/config.json` (currently `schemaVersion: 6`). Upgrading legacy configs (`v1`–`v5`) verifies a byte-for-byte backup (`config-v<source>-<UUID>.bak`) before atomic replacement and preserves the original modification time. Versions 1–5 require a menu key for every group and cannot declare group shortcuts, group scopes, or path placeholders. Failed upgrades, unverifiable reads, and future versions stay read-only.
 - **Fixed Website Hosts** — Dynamic values are UTF-8 percent-encoded separately in path segments and query values. A slash in a value stays within its segment. If a dynamic segment resolves to `.` or `..`, including encoded forms such as `%2e.`, Keyfurl reports an error and stops before the browser can collapse the path. The scheme, host, and port stay fixed. User information is disallowed. Fragments after `#` and encoded braces remain literal. Upgrading older website and workspace URLs escapes literal braces in paths, turning `/{literal}` into `/%7Bliteral%7D`. Resolved URLs are limited to 16 KiB. Workspaces accept only static URLs.
 
 ---
@@ -133,7 +133,9 @@ If the HUD warns that **Secure Input is active**, leave the password field or se
 ## Adding and opening items
 
 - Drop one item onto a group row, **Leader Menu**, or **Direct Shortcuts** to create a draft in that group, at the root, or in the direct list. A browser title supplies the name when available, otherwise the host is used. Keyfurl reads only the top-level HTTP(S) `URL` from a regular `.webloc` file up to 64 KiB and never opens it as a document. Drop multiple items into a workspace to append valid targets in order and see a summary of invalid, duplicate, or excess items.
-- Record or clear a group's direct shortcut in its trigger settings. The group and all its ancestors must be enabled. Its app scope and Do Not Disturb also apply. Choosing a group in the shared palette opens it in place. Use `←` or `⌫` to go up a level, `/` to search, and `Esc` to close. Copying a group clears direct shortcuts throughout the copied subtree.
+- In a group's trigger settings, record or clear either binding. Keep at least one to save. Menu actions still require a single key. Groups without a menu key remain visible in the menu. Search and key lookup mark those steps as **Click**. Click the row or select it with `↑` and `↓` and press `↩` or `→`.
+- A group's direct shortcut works when the group and all its ancestors are enabled. Its app scope and Do Not Disturb also apply. Choosing a group in the shared palette opens it in place. Use `←` or `⌫` to go up a level, `/` to search, and `Esc` to close.
+- When you copy a group, assign a new binding to the top-level copy. For nested groups and all groups in a copied profile, Keyfurl keeps just the menu key if present. Groups with only a direct shortcut keep that shortcut and its app scope.
 
 ---
 

@@ -68,6 +68,12 @@ final class HUDController {
         state.profileBadge = config.profileBadge
         state.leader = config.leader
         state.router = LeaderRouter(config: config, initialPath: initialPath)
+        state.chooseItem = { [weak self, weak state] id in
+            guard let self, let state, self.state === state else { return }
+            var router = state.router
+            let result = router.chooseItem(id)
+            self.apply(result, to: state, router: router, palette: nil)
+        }
         state.chooseProfile = { [weak self, weak state] id in
             guard let self, let state, self.state === state else { return }
             var router = state.router
@@ -153,6 +159,10 @@ final class HUDController {
         var router = state.router
         var palette = state.palette
         let result = palette?.handle(key) ?? router.handle(key)
+        apply(result, to: state, router: router, palette: palette)
+    }
+
+    private func apply(_ result: LeaderResult, to state: HUDState, router: LeaderRouter, palette: ConflictPaletteRouter?) {
         switch result {
         case .searchRequested:
             engine.endCapture()

@@ -555,7 +555,10 @@
 "工作区网址不能包含动态占位符。" = "Workspace URLs can’t contain dynamic placeholders.";
 "动态路径段不能是「.」或「..」，浏览器会改变目标路径。请更换内容。" = "A dynamic path segment can’t be “.” or “..” because the browser would change the destination path. Use a different value.";
 "已添加 %lld 项，跳过无效 %lld 项、重复 %lld 项、超限 %lld 项。" = "Added %lld. Skipped %lld invalid, %lld duplicate, and %lld over the limit. ";
-"可选，直接打开此分组" = "Optional. Open this group directly.";
+"直接打开此分组" = "Open this group directly.";
+"请至少绑定菜单单键或直达快捷键。" = "Assign a menu key, a direct shortcut, or both.";
+"清除菜单单键" = "Clear menu key";
+"点选" = "Click";
 "清除直达快捷键" = "Clear direct shortcut";
 "打开分组「%@」" = "Open group “%@”";
 "网址路径也可使用 {input}、{clipboard} 和 {selection}。触发时会将内容发送给该网站。" = "You can also use {input}, {clipboard}, and {selection} in the URL path. Their values are sent to this site when triggered.";

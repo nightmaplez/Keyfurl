@@ -15,6 +15,7 @@ final class HUDState {
     var feedback = false
     var shake = 0
     var handle: (String) -> Void = { _ in }
+    var chooseItem: (Entry.ID) -> Void = { _ in }
     var chooseResult: (Entry.ID) -> Void = { _ in }
     var chooseProfile: (LauncherProfile.ID) -> Void = { _ in }
 }
@@ -87,11 +88,12 @@ struct HUDView: View {
                             Text(tr("这个分组还没有可用的项目")).foregroundStyle(.secondary).frame(height: 48)
                         }
                         ForEach(items) { item in
-                            let key = state.palette?.key(for: item.id) ?? item.key ?? ""
+                            let number = state.palette?.key(for: item.id)
                             let symbol = item.id == selectedID ? selectionSymbol : nil
                             let detail = state.palette == nil ? nil : item.paletteDetail
-                            HUDRow(entry: item, key: key, paletteDetail: detail, selectionSymbol: symbol) {
-                                state.handle(key)
+                            HUDRow(entry: item, key: number ?? item.key, paletteDetail: detail, selectionSymbol: symbol) {
+                                if let number { state.handle(number) }
+                                else { state.chooseItem(item.id) }
                             }
                             .id(item.id)
                         }
@@ -206,7 +208,7 @@ struct HUDView: View {
 
 private struct HUDRow: View {
     let entry: Entry
-    let key: String
+    let key: String?
     var path: String? = nil
     var paletteDetail: String? = nil
     let selectionSymbol: String?
@@ -232,11 +234,11 @@ private struct HUDRow: View {
                     Image(symbol: "chevron.right", size: 11, weight: .semibold).foregroundStyle(.tertiary)
                 }
                 if let selectionSymbol { Image(symbol: selectionSymbol, size: 11).foregroundStyle(.secondary) }
-                if path != nil {
+                if let key, path != nil {
                     Text(key).font(.system(size: 11, weight: .medium, design: .monospaced))
                         .multilineTextAlignment(.trailing).lineLimit(2).minimumScaleFactor(0.75)
-                        .frame(maxWidth: 180, alignment: .trailing).fixedSize()
-                } else {
+                        .frame(maxWidth: 180, alignment: .trailing).fixedSize().help(key)
+                } else if let key {
                     Keycaps(symbols: [KeyMap.label(for: key)], height: 26)
                 }
             }

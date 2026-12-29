@@ -6,8 +6,8 @@ final class GroupShortcutTests: XCTestCase {
     private let shortcut = Shortcut(key: "f", modifiers: [.option, .command])
     private let app = "com.apple.Safari"
 
-    private func makeGroup() -> Entry {
-        Entry(name: "收藏", key: "f", shortcut: shortcut, children: [
+    private func makeGroup(key: String? = "f") -> Entry {
+        Entry(name: "收藏", key: key, shortcut: shortcut, children: [
             Entry(name: "网站", kind: .website, value: "example.com", key: "w"),
             Entry(name: "文件", kind: .file, value: "/tmp/", key: "t")
         ], scope: ApplicationScope(.include, bundleIDs: [app]))
@@ -18,6 +18,9 @@ final class GroupShortcutTests: XCTestCase {
         var config = Config(menu: [group])
         XCTAssertEqual(try ConfigStore.decode(ConfigStore.encoded(config)), config)
         config.menu[0].key = nil
+        XCTAssertEqual(try ConfigStore.decode(ConfigStore.encoded(config)), config)
+        config.menu[0].shortcut = nil
+        config.menu[0].scope = .global
         XCTAssertThrowsError(try ConfigStore.validate(config))
         config.menu = [group]
         config.menu[0].shortcut = nil
@@ -25,6 +28,10 @@ final class GroupShortcutTests: XCTestCase {
         config.menu[0].scope = .global
         XCTAssertNoThrow(try ConfigStore.validate(config))
         config.menu[0].children[0].shortcut = shortcut
+        XCTAssertThrowsError(try ConfigStore.validate(config))
+        config.menu[0].children[0].key = nil
+        XCTAssertThrowsError(try ConfigStore.validate(config))
+        config.menu[0].children[0].shortcut = nil
         XCTAssertThrowsError(try ConfigStore.validate(config))
         config.menu = [group]
         config.menu[0].shortcut?.modifiers = []
@@ -35,6 +42,34 @@ final class GroupShortcutTests: XCTestCase {
         config.leader = shortcut
         XCTAssertThrowsError(try ConfigStore.validate(config))
         XCTAssertNotNil(ConflictDetector.issue(for: shortcut, in: config, editingLeader: true))
+    }
+
+    func testShortcutOnlyDraftSavesInMenuAndCannotLoseBothBindings() throws {
+        var config = Config.empty
+        var draft = BindingDraft(Entry(name: "仅直达"))
+        let message = "请至少绑定菜单单键或直达快捷键。"
+        XCTAssertEqual(draft.issue(in: config, occupied: []), message)
+        XCTAssertThrowsError(try config.upsert(draft.entry, parent: nil, global: false)) {
+            XCTAssertTrue($0.localizedDescription.contains(message))
+        }
+        draft.entry.shortcut = shortcut
+        draft.entry.scope = .init(.include, bundleIDs: [app])
+        XCTAssertNil(draft.issue(in: config, occupied: []))
+        try config.upsert(draft.entry, parent: draft.parent, global: draft.global)
+        XCTAssertEqual(config.schemaVersion, 6)
+        XCTAssertEqual(config.menu, [draft.entry])
+        XCTAssertTrue(config.hotkeys.isEmpty)
+        XCTAssertThrowsError(try config.upsert(draft.entry, parent: nil, global: true))
+
+        let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("config.json")
+        try ConfigStore.save(config, to: file)
+        draft.entry.shortcut = nil
+        XCTAssertEqual(draft.entry.scope, .global)
+        XCTAssertEqual(draft.issue(in: config, occupied: []), message)
+        XCTAssertThrowsError(try ConfigStore.save(Config(menu: [draft.entry]), to: file))
+        XCTAssertEqual(try ConfigStore.load(from: file), config)
     }
 
     func testAncestorStateScopeQuietAndStatusProjection() throws {
@@ -69,7 +104,11 @@ final class GroupShortcutTests: XCTestCase {
     }
 
     func testSharedActionAndGroupHaveOneRegistrationAndStableSelection() throws {
-        let group = makeGroup()
+        try checkSharedShortcut(makeGroup())
+        try checkSharedShortcut(makeGroup(key: nil))
+    }
+
+    private func checkSharedShortcut(_ group: Entry) throws {
         let action = Entry(name: "普通", kind: .file, value: "/tmp/", shortcut: shortcut)
         let config = Config(menu: [group], hotkeys: [action])
         XCTAssertEqual(ConflictDetector.sharedEntries(for: action, in: config), [group])
@@ -88,7 +127,8 @@ final class GroupShortcutTests: XCTestCase {
         XCTAssertEqual(config.shortcutStatuses(in: app, paused: false, systemShortcuts: [],
                        registrations: [shortcut: ShortcutRegistration(binding, succeeded: true)]).map(\.state), [.shared(2), .shared(2)])
         XCTAssertEqual(BindingLookup.matches(for: shortcut, in: config).map(\.id), [action.id, group.id])
-        XCTAssertEqual(BindingLookup.matches(for: .init(key: "f", modifiers: []), in: config).map(\.id), [group.id])
+        XCTAssertEqual(BindingLookup.matches(for: .init(key: "f", modifiers: []), in: config).map(\.id),
+                       group.key == nil ? [] : [group.id])
     }
 
     func testSystemConflictIncludesNestedGroupsAndAncestorReactivation() {
@@ -170,6 +210,78 @@ final class GroupShortcutTests: XCTestCase {
         router = LeaderRouter(config: config, initialPath: path)
         XCTAssertEqual(router.handle("w"), .execute(group.children[0]))
         XCTAssertFalse(LeaderRouter(config: config, initialPath: [group]).isActive)
+    }
+
+    func testShortcutOnlyGroupSupportsClicksNavigationAndDirectEntry() {
+        let group = makeGroup(key: nil)
+        let site = group.children[0]
+        let other = Entry(name: "另组", key: "o")
+        let outer = Entry(name: "外层", key: "a", children: [other, group])
+        let config = Config(menu: [outer])
+        var router = LeaderRouter(config: config)
+        XCTAssertEqual(router.chooseItem(group.id), .invalid)
+        XCTAssertEqual(router.handle("a"), .changed)
+        XCTAssertEqual(router.items, [other, group])
+        XCTAssertEqual(router.chooseItem(group.id), .changed)
+        XCTAssertEqual(router.path, [outer, group])
+        XCTAssertEqual(router.chooseItem(site.id), .execute(site))
+        XCTAssertEqual(router.chooseItem(site.id), .invalid)
+
+        router = LeaderRouter(config: config, initialPath: config.path(to: group.id))
+        XCTAssertEqual(router.items, group.children)
+        XCTAssertEqual(router.handle("left"), .changed)
+        XCTAssertEqual(router.selectedID, group.id)
+        XCTAssertEqual(router.handle("up"), .changed)
+        XCTAssertEqual(router.handle("down"), .changed)
+        XCTAssertEqual(router.handle("right"), .changed)
+        XCTAssertEqual(router.handle("backspace"), .changed)
+        XCTAssertEqual(router.handle("return"), .changed)
+        XCTAssertEqual(router.path, [outer, group])
+    }
+
+    func testSearchAndLookupMarkShortcutOnlyStepsInMenuPaths() throws {
+        let group = makeGroup(key: nil)
+        let site = group.children[0]
+        let config = Config(menu: [Entry(name: "外层", key: "a", children: [group])])
+        var router = LeaderRouter(config: config)
+        XCTAssertEqual(router.handle("/"), .searchRequested)
+        router.beginSearch()
+        router.filter("外层 收藏 网站")
+        XCTAssertEqual(router.items, [site])
+        let match = try XCTUnwrap(router.search?.results.first)
+        XCTAssertEqual(match.path, "外层 › 收藏")
+        XCTAssertEqual(match.keySequence, "A → 点选 → W")
+        let lookup = try XCTUnwrap(BindingLookup.matches(for: .init(key: "w", modifiers: []), in: config).first)
+        XCTAssertEqual(lookup.path, match.path)
+        XCTAssertEqual(lookup.groupSequence, "A → 点选")
+        XCTAssertEqual(router.chooseResult(site.id), .execute(site))
+    }
+
+    func testCopiesKeepOnlyBindingOfShortcutOnlyDescendantsAndProfileRoots() throws {
+        let child = makeGroup(key: nil)
+        let parent = Entry(name: "父组", shortcut: shortcut, children: [child],
+                           scope: .init(.exclude, bundleIDs: [app]))
+        var config = Config(menu: [parent])
+        var draft = config.copyDraft(of: parent)
+        XCTAssertNil(draft.entry.key)
+        XCTAssertNil(draft.entry.shortcut)
+        XCTAssertEqual(draft.entry.scope, .global)
+        XCTAssertNotNil(draft.issue(in: config, occupied: []))
+        let nested = try XCTUnwrap(draft.entry.children.first)
+        XCTAssertNotEqual(nested.id, child.id)
+        XCTAssertNil(nested.key)
+        XCTAssertEqual(nested.shortcut, shortcut)
+        XCTAssertEqual(nested.scope, child.scope)
+        draft.entry.shortcut = shortcut
+        try config.upsert(draft.entry, parent: draft.parent, global: draft.global)
+        XCTAssertEqual(config.shortcutGroups(in: app).first?.entries, [child, draft.entry, nested])
+        try config.createProfile(name: "复制场景", copying: config.activeProfileID)
+        XCTAssertEqual(config.menu[0].scope, parent.scope)
+        XCTAssertEqual(config.menu[0].shortcut, shortcut)
+        XCTAssertNotEqual(config.menu[0].id, parent.id)
+        XCTAssertEqual(config.menu[0].children[0].scope, child.scope)
+        XCTAssertEqual(config.menu[0].children[0].shortcut, shortcut)
+        XCTAssertEqual(try ConfigStore.decode(ConfigStore.encoded(config)), config)
     }
 
     func testGroupCopyClearsNestedShortcutsButKeepsDescendantKeysAndSwap() throws {

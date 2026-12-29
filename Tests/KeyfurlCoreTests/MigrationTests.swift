@@ -126,6 +126,13 @@ final class MigrationTests: XCTestCase {
             let decoded = try ConfigStore.decode(encoded)
             XCTAssertEqual(decoded.menu[0].children[0].value, site.value)
             XCTAssertTrue(decoded.menu[0].children[0].allQuerySources.isEmpty)
+            var missingKey = config
+            missingKey.menu[0].key = nil
+            XCTAssertThrowsError(try ConfigStore.decode(JSONEncoder().encode(missingKey))) {
+                XCTAssertTrue($0.localizedDescription.contains("key"))
+            }
+            missingKey.menu[0].shortcut = Shortcut(key: "g", modifiers: [.option])
+            XCTAssertThrowsError(try ConfigStore.decode(JSONEncoder().encode(missingKey)))
             for source in QuerySource.allCases {
                 var dynamic = config
                 dynamic.menu[0].children[0].value = "example.test/" + source.token

@@ -5,6 +5,7 @@ public enum BindingLookup {
         public let groups: [Entry]
         public var id: Entry.ID { entry.id }
         public var path: String { groups.map(\.name).joined(separator: " › ") }
+        public var groupSequence: String { groups.map(\.menuStepLabel).joined(separator: " → ") }
     }
 
     public static func matches(for shortcut: Shortcut, in config: Config) -> [Match] {

@@ -151,7 +151,7 @@ final class SettingsState {
         return !(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             && ConfigStore.targetIssue(for: draft) == nil
             && draft.scope.isValid
-            && (global ? draft.shortcut != nil : draft.key != nil)
+            && (draft.kind == .group || (global ? draft.shortcut != nil : draft.key != nil))
     }
 
     func testTarget(for item: Entry) -> Entry? {

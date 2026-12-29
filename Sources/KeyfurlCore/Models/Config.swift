@@ -127,13 +127,17 @@ public struct Entry: Identifiable, Codable, Equatable, Sendable {
         kind = try fields.decode(EntryKind.self, forKey: .kind)
         value = try fields.decodeIfPresent(String.self, forKey: .value) ?? ""
         if kind == .website { value = try decoder.migrateWebsitePath(value) }
-        if decoder.sourceVersion < 6, kind == .group, fields.contains(.shortcut) || fields.contains(.scope) {
-            throw DecodingError.dataCorruptedError(forKey: .kind, in: fields, debugDescription: "旧版分组不支持直达快捷键和作用域。")
+        if decoder.sourceVersion < 6, kind == .group {
+            key = try fields.decode(String.self, forKey: .key)
+            if fields.contains(.shortcut) || fields.contains(.scope) {
+                throw DecodingError.dataCorruptedError(forKey: .kind, in: fields, debugDescription: "旧版分组不支持直达快捷键和作用域。")
+            }
+        } else {
+            key = try fields.decodeIfPresent(String.self, forKey: .key)
         }
         emoji = try fields.decodeIfPresent(String.self, forKey: .emoji)
         customIcon = decoder.sourceVersion >= 5 ? try fields.decodeIfPresent(CustomIcon.self, forKey: .customIcon) : nil
         enabled = try fields.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-        key = try fields.decodeIfPresent(String.self, forKey: .key)
         shortcut = try fields.decodeIfPresent(Shortcut.self, forKey: .shortcut)
         children = try fields.decodeIfPresent([Entry].self, forKey: .children) ?? []
         if decoder.sourceVersion >= 2 {

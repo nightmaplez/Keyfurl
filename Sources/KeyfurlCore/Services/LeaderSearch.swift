@@ -1,5 +1,10 @@
 import Foundation
 
+public extension Entry {
+    /// 直达键可能受前台作用域限制，菜单路径中标明需要手动选择的步骤。
+    var menuStepLabel: String { key.map(KeyMap.label(for:)) ?? tr("点选") }
+}
+
 /// 只在进入搜索时展开当前场景的菜单，按配置顺序保留同分项。
 public struct LeaderSearch: Sendable {
     fileprivate struct Group: Sendable {
@@ -58,13 +63,12 @@ public struct LeaderSearch: Sendable {
         var matches = [Match]()
         func visit(_ entries: [Entry], groups: [Group], keys: [String]) {
             for entry in entries where entry.enabled {
-                guard let key = entry.key else { continue }
-                let sequence = keys + [KeyMap.label(for: key)]
+                let sequence = keys + [entry.menuStepLabel]
                 let name = entry.name.lowercased()
                 if entry.kind == .group {
                     let group = Group(id: entry.id, name: entry.name, normalized: groups.isEmpty ? name : " › " + name)
                     visit(entry.children, groups: groups + [group], keys: sequence)
-                } else {
+                } else if entry.key != nil {
                     matches.append(Match(entry: entry, keySequence: sequence.joined(separator: " → "),
                                          normalized: name, groups: groups))
                 }

@@ -37,7 +37,8 @@ public struct LauncherProfile: Codable, Identifiable, Equatable, Sendable {
 private func duplicate(_ entry: Entry) -> Entry {
     var copy = entry
     copy.id = UUID()
-    if copy.kind == .group {
+    // 没有菜单单键时，直达键是分组唯一的绑定，连同作用域一起保留。
+    if copy.kind == .group, copy.key != nil {
         copy.shortcut = nil
         copy.scope = .global
     }
@@ -71,6 +72,7 @@ public extension Config {
         var copy = duplicate(source)
         copy.key = nil
         copy.shortcut = nil
+        if copy.kind == .group { copy.scope = .global }
         let destination = parent ?? path(to: source.id).dropLast().last?.id
         return BindingDraft(copy, parent: destination, global: source.isDirectAction)
     }

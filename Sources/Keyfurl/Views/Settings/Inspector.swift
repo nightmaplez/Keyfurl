@@ -244,16 +244,8 @@ struct Inspector: View {
                 }
                 if !leader && item.kind == .group {
                     Divider()
-                    DetailRow(title: tr("直达快捷键"), subtitle: tr("可选，直接打开此分组")) {
-                        HStack(spacing: 8) {
-                            Recorder(editor: editor, groupShortcut: true)
-                            if item.shortcut != nil {
-                                IconButton(symbol: "xmark.circle", title: tr("清除直达快捷键")) {
-                                    editor.draft.shortcut = nil
-                                    editor.recordingIssue = nil
-                                }.disabled(editor.model.recording)
-                            }
-                        }
+                    DetailRow(title: tr("直达快捷键"), subtitle: tr("直接打开此分组")) {
+                        Recorder(editor: editor, groupShortcut: true)
                     }
                 }
                 if let issue = editor.bindingIssue {
@@ -301,15 +293,15 @@ struct Inspector: View {
     private var routePreview: some View {
         HStack(spacing: 8) {
             Keycaps(symbols: editor.config.leader.symbols, height: 20)
-            if let parent = editor.parent {
-                ForEach(editor.config.path(to: parent)) { group in
-                    Image(symbol: "chevron.right", size: 10)
-                    Keycaps(symbols: [KeyMap.label(for: group.key ?? "")], height: 20)
-                }
-            }
-            if let key = item.key {
+            let ancestors = editor.parent.map { editor.config.path(to: $0) } ?? []
+            let steps = item.key != nil || item.shortcut != nil ? ancestors + [item] : ancestors
+            ForEach(steps) { step in
                 Image(symbol: "chevron.right", size: 10)
-                Keycaps(symbols: [KeyMap.label(for: key)], height: 20)
+                if step.key != nil {
+                    Keycaps(symbols: [step.menuStepLabel], height: 20)
+                } else {
+                    Label(step.menuStepLabel, systemImage: "cursorarrow.click").font(.caption).help(step.name)
+                }
             }
         }.foregroundStyle(.secondary).padding(.leading, 4).padding(.top, 4)
     }
@@ -332,7 +324,8 @@ struct Inspector: View {
                         EntryIcon(entry: entry, loadWebsite: open != nil)
                         Text(entry.name)
                         Spacer()
-                        Keycaps(symbols: [KeyMap.label(for: entry.key ?? "")])
+                        if let key = entry.key { Keycaps(symbols: [KeyMap.label(for: key)]) }
+                        else if let shortcut = entry.shortcut { Keycaps(symbols: shortcut.symbols) }
                         if open != nil { Image(symbol: "chevron.right").foregroundStyle(.secondary) }
                     }.frame(height: 48).contentShape(Rectangle())
                     if let open { Button(action: open) { row }.buttonStyle(.plain) }

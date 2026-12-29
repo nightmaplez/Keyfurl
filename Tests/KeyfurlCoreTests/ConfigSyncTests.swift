@@ -35,6 +35,20 @@ final class ConfigSyncTests: XCTestCase {
         }
     }
 
+    func testClearingOnlyMenuKeyPreservesShortcutDuringSync() throws {
+        try withFiles { local, remote in
+            let original = Config(menu: [Entry(name: "分组", key: "g", shortcut: .init(key: "g", modifiers: [.option]))])
+            try save(original, at: later, to: local)
+            var edited = original
+            edited.menu[0].key = nil
+            try save(edited, at: first, to: remote)
+            let common = ConfigSync.digest(try ConfigStore.encoded(original))
+            let result = try ConfigSync.reconcile(local: local, expected: original, remote: remote, common: common)
+            XCTAssertEqual(result.plan, .download(conflict: false))
+            XCTAssertEqual(result.incoming, edited)
+        }
+    }
+
     func testVersionFourUpgradeKeepsEditTimeAndRecognizesBothOldBaselines() throws {
         for useInitial in [false, true] {
             try withFiles { local, remote in

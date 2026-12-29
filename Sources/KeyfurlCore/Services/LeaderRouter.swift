@@ -108,6 +108,11 @@ public struct LeaderRouter: Sendable {
         }
     }
 
+    public mutating func chooseItem(_ id: Entry.ID) -> LeaderResult {
+        guard search == nil, let entry = items.first(where: { $0.id == id }) else { return .invalid }
+        return choose(entry)
+    }
+
     public mutating func chooseResult(_ id: Entry.ID) -> LeaderResult {
         guard let match = search?.results.first(where: { $0.id == id }) else { return .invalid }
         return finish(.execute(match.entry))

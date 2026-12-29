@@ -297,6 +297,7 @@ public enum ConfigStore {
                     throw Problem(tr("「\(entry.name)」只能使用一个表情作为图标。"))
                 }
                 if let issue = targetIssue(for: entry) { throw Problem(tr("「\(entry.name)」\(issue)")) }
+                if let issue = entry.groupBindingIssue { throw Problem(tr("「\(entry.name)」\(issue)")) }
                 if !entry.scope.isValid || (entry.shortcut == nil && entry.scope != .global) {
                     throw Problem(tr("只有直达快捷键可限定作用域，请选择有效且不重复的应用。"))
                 }
@@ -310,14 +311,14 @@ public enum ConfigStore {
                     }
                     conflict = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id)
                 } else {
-                    guard entry.kind == .group || entry.shortcut == nil, let key = entry.key else {
+                    guard entry.kind == .group || (entry.key != nil && entry.shortcut == nil) else {
                         throw Problem(tr("请为菜单中的「\(entry.name)」设置一个单键。"))
                     }
                     if let shortcut = entry.shortcut,
                        let issue = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id) {
                         throw Problem(tr("「\(entry.name)」\(issue)"))
                     }
-                    conflict = ConflictDetector.issue(for: key, among: entries, excluding: entry.id)
+                    conflict = entry.key.flatMap { ConflictDetector.issue(for: $0, among: entries, excluding: entry.id) }
                 }
                 if let conflict { throw Problem(tr("「\(entry.name)」\(conflict)")) }
                 if !entry.children.isEmpty { try visit(entry.children, depth: depth + 1) }
