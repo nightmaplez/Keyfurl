@@ -250,6 +250,7 @@ enum Smoke {
             try checkSiblingSwap(in: folder)
             try await checkSidebarMove(in: folder)
             try checkSaveSelection(in: folder)
+            try checkSystemShortcutChanges(in: folder)
             try await checkSidebarScroll(in: folder)
             if CommandLine.arguments.dropFirst().first == "--save-selection" {
                 print("按键筛选下的保存、选中项与侧栏滚动视口检查通过")
@@ -942,6 +943,38 @@ enum Smoke {
             precondition(editor.bindingIssue != nil && !editor.canSave)
             print("常用组合键提醒、直接保存和引导键冲突检查通过", key.symbols.joined())
         }
+    }
+
+    static func checkSystemShortcutChanges(in folder: URL) throws {
+        // 只注册测试用数字键，截屏键始终留在草稿中，模拟在系统设置中打开和关闭占用。
+        let location = folder.appendingPathComponent("system-shortcuts.json")
+        let key = Shortcut(key: "pad7", modifiers: Set(Modifier.allCases))
+        let screenshot = Shortcut(key: "3", modifiers: [.shift, .command])
+        let direct = Entry(name: "资料", kind: .file, value: "/tmp/", shortcut: key)
+        let config = Config(leader: .init(key: "pad6", modifiers: Set(Modifier.allCases)), hotkeys: [direct])
+        try ConfigStore.save(config, to: location)
+        var occupied = Set<Shortcut>()
+        let engine = HotkeyEngine()
+        let model = AppModel(location: location, engine: engine, readSystemShortcuts: { occupied })
+        defer { model.shutDown() }
+        model.refreshHotkeys()
+        let editor = SettingsState(model: model)
+        editor.draft.shortcut = screenshot
+        guard engine.identifier(for: key) != nil, editor.canSave, editor.shortcutWarning != nil else {
+            throw TargetError("测试快捷键未注册或未显示截屏键提示。")
+        }
+        model.frontmostChanged(to: "com.apple.systempreferences")
+        occupied = [key, screenshot]
+        model.frontmostChanged(to: "app.test")
+        guard engine.identifier(for: key) == nil, !editor.canSave, editor.bindingIssue != nil,
+              editor.shortcutWarning == nil else { throw TargetError("系统重新占用后仍保留旧注册或保存提示。") }
+        model.frontmostChanged(to: "com.apple.systempreferences")
+        occupied = []
+        model.frontmostChanged(to: "app.test")
+        precondition(engine.identifier(for: key) != nil && editor.canSave && editor.shortcutWarning != nil)
+        let saved = try ConfigStore.load(from: location)
+        precondition(editor.draft.shortcut == screenshot && model.config == config && saved == config)
+        print("系统重新占用和释放快捷键时更新注册与草稿提示通过")
     }
 
     static func availableShortcut(for model: AppModel) throws -> Shortcut {

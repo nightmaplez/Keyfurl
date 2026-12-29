@@ -13,7 +13,8 @@ final class AppModel {
         return [tr("引导键 \(config.leader.symbols.joined())")] + unavailableActions
     }
     @ObservationIgnored private(set) var shortcutRegistrations: [Shortcut: ShortcutRegistration] = [:]
-    private(set) var systemShortcuts = HotkeyEngine.systemShortcuts()
+    private(set) var systemShortcuts: Set<Shortcut>
+    @ObservationIgnored private let readSystemShortcuts: @MainActor () -> Set<Shortcut>
     private(set) var paused = false
     private(set) var quiet = false
     private(set) var gestureUnavailable = false
@@ -56,8 +57,11 @@ final class AppModel {
     @ObservationIgnored private var readOnlyReason: Error?
     private let location: URL
 
-    init(location: URL = ConfigStore.defaultURL, engine: HotkeyEngine? = nil, website: WebsiteAction = .init()) {
+    init(location: URL = ConfigStore.defaultURL, engine: HotkeyEngine? = nil, website: WebsiteAction = .init(),
+         readSystemShortcuts: @escaping @MainActor () -> Set<Shortcut> = { HotkeyEngine.systemShortcuts() }) {
         self.location = location
+        self.readSystemShortcuts = readSystemShortcuts
+        systemShortcuts = readSystemShortcuts()
         display = DisplayPreferences(defaults: location == ConfigStore.defaultURL ? .standard : nil)
         self.engine = engine ?? HotkeyEngine()
         self.website = website
@@ -141,13 +145,11 @@ final class AppModel {
     @discardableResult
     func commit(_ next: Config, source: CommitSource = .edit) -> Bool {
         if let readOnlyReason { errorMessage = readOnlyReason.localizedDescription; return false }
-        let occupied = HotkeyEngine.systemShortcuts()
-        var refresh = systemShortcuts != occupied
-        systemShortcuts = occupied
+        var refresh = updateSystemShortcuts()
         // 系统刚占用的键在提交失败时也要撤销。成功时只用新配置注册一次。
         defer { if refresh { resetRegistrations() } }
         let existing = source == .edit && recovery == nil ? config : nil
-        if let conflict = ConflictDetector.systemConflict(in: next, occupied: occupied, existing: existing) {
+        if let conflict = ConflictDetector.systemConflict(in: next, occupied: systemShortcuts, existing: existing) {
             errorMessage = tr("\(conflict.symbols.joined()) 已由 macOS 使用，请更换快捷键。")
             return false
         }
@@ -219,8 +221,15 @@ final class AppModel {
     }
 
     func refreshHotkeys() {
-        systemShortcuts = HotkeyEngine.systemShortcuts()
+        _ = updateSystemShortcuts()
         resetRegistrations()
+    }
+
+    private func updateSystemShortcuts() -> Bool {
+        let occupied = readSystemShortcuts()
+        guard occupied != systemShortcuts else { return false }
+        systemShortcuts = occupied
+        return true
     }
 
     private func resetRegistrations() {
@@ -237,8 +246,11 @@ final class AppModel {
 
     func frontmostChanged(to bundleID: String?, pid: pid_t? = nil) {
         modifierMonitor.cancel()
+        let leavingSystemSettings = registeredFrontmost.bundleID == "com.apple.systempreferences"
         guard updateFrontmost((bundleID, pid)) else { return }
-        if !config.doNotDisturb.isEmpty || config.hotkeys.contains(where: { $0.scope.mode != .global }) {
+        // 离开系统设置时更新草稿提示和现有注册，避免每次切换应用都遍历系统快捷键。
+        let shortcutsChanged = leavingSystemSettings && updateSystemShortcuts()
+        if shortcutsChanged || !config.doNotDisturb.isEmpty || config.hotkeys.contains(where: { $0.scope.mode != .global }) {
             updateRegistrations()
         } else if gestureUnavailable { updateModifier() }
     }
