@@ -30,7 +30,7 @@ enum WindowMemory {
 }
 
 enum Brand {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
     static let logo = image("keyfurl-logo") ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Keyfurl")!
 
     static func image(_ name: String) -> NSImage? {
