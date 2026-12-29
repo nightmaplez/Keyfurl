@@ -73,9 +73,15 @@ enum ActionExecutor {
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
             .first { !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == url.path }
         if let running {
+            // 激活进程不一定会显示主窗口。无可见窗口时，像点击 Dock 一样交给应用处理重新打开。
+            let frames = toggle ? WindowCycler.visibleFrames(running.processIdentifier) : nil
+            if running.activationPolicy == .regular, frames?.isEmpty == true {
+                cycler.reset()
+                return try await openApplication(url, name: name)
+            }
             if running.isActive {
                 if !toggle { return running }
-                if cycleWindows, try cycler.raiseNext(in: running) { return running }
+                if cycleWindows, try cycler.raiseNext(in: running, onScreen: frames) { return running }
                 guard running.isActive else { return running }
                 try await hide(running, name: name)
                 return running
@@ -84,6 +90,10 @@ enum ActionExecutor {
             NSApp.yieldActivation(to: running)
             if running.activate(options: []) { return running }
         }
+        return try await openApplication(url, name: name)
+    }
+
+    private static func openApplication(_ url: URL, name: String) async throws -> NSRunningApplication {
         let options = NSWorkspace.OpenConfiguration()
         options.activates = true
         options.allowsRunningApplicationSubstitution = false

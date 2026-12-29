@@ -16,7 +16,7 @@ final class WindowCycler {
         if process == app.processIdentifier { reset() }
     }
 
-    func raiseNext(in application: NSRunningApplication) throws -> Bool {
+    func raiseNext(in application: NSRunningApplication, onScreen frames: [CGRect]?) throws -> Bool {
         guard AXIsProcessTrusted(), !IsSecureEventInputEnabled(), application.isActive else {
             reset()
             return false
@@ -45,8 +45,7 @@ final class WindowCycler {
             guard let rect = bounds(of: window) else { throw uncertain() }
             candidates.append((window, rect))
         }
-        // 只取当前 Space 的普通层、同一进程窗口的矩形。不请求屏幕图像、窗口标题或内容。
-        guard let indices = WindowFrameMatcher.visibleIndices(windows: candidates.map(\.frame), onScreen: visibleFrames(pid))
+        guard let frames, let indices = WindowFrameMatcher.visibleIndices(windows: candidates.map(\.frame), onScreen: frames)
         else { throw uncertain() }
         let windows = indices.map { candidates[$0].window }
         let current = focused as! AXUIElement
@@ -66,13 +65,18 @@ final class WindowCycler {
         return value
     }
 
-    private func visibleFrames(_ pid: pid_t) -> [CGRect] {
+    // 智能切换与轮换共用当前桌面的普通窗口矩形，不读取标题或图像。查询失败不能视为无窗口。
+    static func visibleFrames(_ pid: pid_t) -> [CGRect]? {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        return (info as? [[String: Any]] ?? []).compactMap { row in
+        return (info as? [[String: Any]])?.compactMap { row in
             guard row[kCGWindowOwnerPID as String] as? pid_t == pid,
                   row[kCGWindowLayer as String] as? Int == 0,
-                  let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
-            return CGRect(dictionaryRepresentation: bounds)
+                  row[kCGWindowAlpha as String] as? CGFloat != 0,
+                  let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds),
+                  // 微信等应用在主窗口关闭后仍可能保留 1×2 点的辅助窗口。
+                  frame.width > 1, frame.height > 1 else { return nil }
+            return frame
         }
     }
 
