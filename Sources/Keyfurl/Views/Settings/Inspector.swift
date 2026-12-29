@@ -257,12 +257,17 @@ struct Inspector: View {
                     warning(tr("已取消转换。\(issue)")).padding(.bottom, 12)
                 } else if editor.keepsOccupiedBinding {
                     warning(tr("macOS 已占用这个组合。可保存其他更改，换键后才能使用此快捷键。")).padding(.bottom, 12)
-                } else if let message = editor.sharingHint {
-                    Label(message, systemImage: "square.stack")
-                        .font(.callout).foregroundStyle(.secondary).padding(.bottom, 12)
                 } else if editor.model.recording && (leader || editor.global) {
-                    Text(tr("请避开系统快捷键，如 ⌘Q、⌘W、⌘H、⌘Space 和 ⌘Tab。"))
+                    Text(tr("如果按键触发了系统功能，请先在「系统设置」中关闭对应的快捷键，再重新录制。"))
                         .font(.caption).foregroundStyle(.secondary).padding(.bottom, 12)
+                } else {
+                    if let message = editor.shortcutWarning {
+                        warning(message).padding(.bottom, 12)
+                    }
+                    if let message = editor.sharingHint {
+                        Label(message, systemImage: "square.stack")
+                            .font(.callout).foregroundStyle(.secondary).padding(.bottom, 12)
+                    }
                 }
                 if !leader && editor.global {
                     Divider()

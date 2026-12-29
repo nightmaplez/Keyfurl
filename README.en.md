@@ -106,6 +106,8 @@ On first launch, Keyfurl loads a ready-to-try sample configuration:
 | Toggle Calculator | `⌃ ⌥ C` |
 | Toggle Reminders | `⌃ ⌥ R` |
 
+To use a common macOS shortcut such as `⇧⌘3` to open an app, turn off the corresponding shortcut in **System Settings → Keyboard → Keyboard Shortcuts → Screenshots**. Record it in Keyfurl and click **Save**. The reminder shows what the shortcut usually does. Keyfurl blocks new bindings while macOS still uses the shortcut.
+
 Without Accessibility permission, direct global shortcuts and mouse selection in the HUD still work. Granting Accessibility enables single-key HUD navigation, menu search, window cycling, double-tap modifier triggers, and `{selection}` queries.
 
 <details>

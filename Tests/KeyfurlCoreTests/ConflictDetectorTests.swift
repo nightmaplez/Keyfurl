@@ -81,10 +81,25 @@ final class ConflictDetectorTests: XCTestCase {
         XCTAssertNil(ConflictDetector.issue(for: "b", among: [existing]))
     }
 
-    func testReservedShortcutsAndUnsupportedKeys() throws {
-        for key in ["q", "w", "space", "tab", "h"] {
-            XCTAssertNotNil(ConflictDetector.issue(for: .init(key: key, modifiers: [.command]), in: .empty))
+    func testCommonShortcutsWarnWithoutBlockingAvailableBindings() throws {
+        let screenshot = Shortcut(key: "3", modifiers: [.shift, .command])
+        XCTAssertTrue(try XCTUnwrap(ConflictDetector.warning(for: screenshot)).contains("截取屏幕"))
+        let common = ["q", "w", "space", "tab", "h"].map { Shortcut(key: $0, modifiers: [.command]) }
+        for shortcut in common + [screenshot] {
+            XCTAssertNotNil(ConflictDetector.warning(for: shortcut))
+            XCTAssertNil(ConflictDetector.issue(for: shortcut, in: .empty))
+            XCTAssertNil(ConflictDetector.issue(for: shortcut, in: .empty, editingLeader: true))
         }
+        XCTAssertNil(ConflictDetector.warning(for: .init(key: "3", modifiers: [.option, .command])))
+        XCTAssertNotNil(ConflictDetector.issue(for: screenshot, in: Config(leader: screenshot)))
+        let app = Entry(name: "浏览器", kind: .application, value: "/Applications/Safari.app", shortcut: screenshot)
+        let config = Config(hotkeys: [app])
+        XCTAssertNotNil(ConflictDetector.issue(for: screenshot, in: config, editingLeader: true))
+        XCTAssertEqual(ConflictDetector.systemConflict(in: config, occupied: [screenshot]), screenshot)
+        XCTAssertNil(ConflictDetector.systemConflict(in: config, occupied: []))
+    }
+
+    func testUnsupportedKeysStillBlockSaving() {
         XCTAssertNotNil(ConflictDetector.issue(for: .init(key: "a", modifiers: []), in: .empty))
         for key in ["escape", "backspace", "A", "unknown", ""] {
             XCTAssertNotNil(ConflictDetector.issue(for: .init(key: key, modifiers: [.option]), in: .empty))

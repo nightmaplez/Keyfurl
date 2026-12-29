@@ -211,7 +211,7 @@
 "与「%@」交换按键" = "Swap keys with “%@”";
 "已取消转换。%@" = "Conversion canceled. %@";
 "macOS 已占用这个组合。可保存其他更改，换键后才能使用此快捷键。" = "macOS uses this shortcut. You can save other changes, but you’ll need to change the shortcut to use it.";
-"请避开系统快捷键，如 ⌘Q、⌘W、⌘H、⌘Space 和 ⌘Tab。" = "Avoid system shortcuts such as ⌘Q, ⌘W, ⌘H, ⌘Space, and ⌘Tab.";
+"如果按键触发了系统功能，请先在「系统设置」中关闭对应的快捷键，再重新录制。" = "If the shortcut triggers a system action, turn it off in System Settings and record it again.";
 "按 ⌫ 返回上一级，按 Esc 或点击菜单外部收起。" = "Press ⌫ to go back. Press Esc or click outside to dismiss.";
 "分组项目 · %lld" = "Group items · %lld";
 "保存分组后即可编辑子项。" = "Save this group before editing its items.";
@@ -460,7 +460,7 @@
 "云端文件刚刚被修改，请重试同步。" = "The cloud file just changed. Try syncing again.";
 "同步位置不安全，已保留本机配置。" = "The sync location is unsafe. The local configuration is intact.";
 
-/* 系统保留键与修饰键 */
+/* 系统常用快捷键与修饰键 */
 "退出应用" = "Quit App";
 "关闭窗口" = "Close Window";
 "隐藏应用" = "Hide App";
@@ -477,7 +477,7 @@
 "截屏工具" = "Screenshot Toolbar";
 "请同时按住 ⌘、⌥、⌃ 或 ⇧ 中的至少一个键。" = "Hold down at least one modifier (⌘, ⌥, ⌃, or ⇧).";
 "暂不支持该按键，请换一个键。" = "This key isn’t supported. Try a different key.";
-"macOS 常用这个组合键来%@，请换一个组合。" = "macOS uses this shortcut for “%@”. Choose a different shortcut.";
+"macOS 常用此组合键执行「%@」。仍可直接保存。" = "macOS commonly uses this shortcut for “%@”. You can still save it.";
 "这个组合已用作引导键。" = "This shortcut is already the leader key.";
 "「%@」已使用这个快捷键。" = "“%@” already uses this shortcut.";
 "请选择一个可用的单键，Esc 和 ⌫ 用于导航。" = "Choose an available single key. Esc and ⌫ are reserved for navigation.";

@@ -106,20 +106,26 @@ final class BindingDraftTests: XCTestCase {
         XCTAssertFalse(draft.isConverting)
     }
 
-    func testLeaderReservedAndOccupiedShortcutsRollBackConversion() {
+    func testOnlyConflictingOrOccupiedShortcutsRollBackConversion() {
         let item = Entry(name: "文档", kind: .file, value: "/tmp/", key: "f")
         let group = Entry(name: "常用", key: "g", children: [item])
         let config = Config(menu: [group])
         var draft = BindingDraft(item, parent: group.id)
-        for conflict in [config.leader, Shortcut(key: "q", modifiers: [.command]), shortcut] {
+        let screenshot = Shortcut(key: "3", modifiers: [.command, .shift])
+        for conflict in [config.leader, screenshot, shortcut] {
             draft.setGlobal(true)
             draft.entry.shortcut = conflict
-            XCTAssertNotNil(draft.rollbackConflict(in: config, occupied: [shortcut]))
+            XCTAssertNotNil(draft.rollbackConflict(in: config, occupied: [screenshot, shortcut]))
             XCTAssertEqual(draft.entry, item)
             XCTAssertEqual(draft.parent, group.id)
             XCTAssertFalse(draft.global)
             XCTAssertFalse(draft.isConverting)
         }
+        draft.setGlobal(true)
+        draft.entry.shortcut = screenshot
+        XCTAssertNil(draft.rollbackConflict(in: config, occupied: [shortcut]))
+        XCTAssertTrue(draft.global)
+        XCTAssertEqual(draft.entry.shortcut, screenshot)
     }
 
     func testShortcutConflictKeepsWorkspaceEditsMadeDuringConversion() {

@@ -77,13 +77,7 @@ enum ActionExecutor {
                 if !toggle { return running }
                 if cycleWindows, try cycler.raiseNext(in: running) { return running }
                 guard running.isActive else { return running }
-                if !running.hide() {
-                    // 个别系统会先返回 false，下一轮 RunLoop 才发布已隐藏状态。
-                    try await Task.sleep(for: .milliseconds(180))
-                    if !running.isHidden && !running.isTerminated {
-                        throw TargetError(tr("无法隐藏「\(name)」。"))
-                    }
-                }
+                try await hide(running, name: name)
                 return running
             }
             if running.isHidden { running.unhide() }
@@ -95,6 +89,22 @@ enum ActionExecutor {
         options.allowsRunningApplicationSubstitution = false
         do { return try await NSWorkspace.shared.openApplication(at: url, configuration: options) }
         catch { throw TargetError(tr("无法启动「\(name)」。请检查应用是否兼容当前系统。")) }
+    }
+
+    private static func hide(_ app: NSRunningApplication, name: String) async throws {
+        guard !app.hide() else { return }
+        // hide() 可能先返回 false，下一轮 RunLoop 才发布隐藏状态。首次隐藏就结束检查，
+        // 避免把连按时的再次唤起误判为上一次隐藏失败。
+        let timeout = Task { try await Task.sleep(for: .milliseconds(180)) }
+        let observation = app.observe(\.isHidden, options: [.initial, .new]) { _, change in
+            if change.newValue == true { timeout.cancel() }
+        }
+        defer { observation.invalidate() }
+        _ = await timeout.result
+        try Task.checkCancellation()
+        if !timeout.isCancelled && !app.isHidden && !app.isTerminated && app.isActive {
+            throw TargetError(tr("无法隐藏「\(name)」。"))
+        }
     }
 
     // 选择和执行时都检查真实目标，避免移动、符号链接或替换文件使旧配置失效。

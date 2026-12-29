@@ -48,13 +48,14 @@ enum Interaction {
         }
         let original = NSWorkspace.shared.frontmostApplication
         let location = probe.deletingLastPathComponent().appendingPathComponent("scope.json")
-        let config = Config(doNotDisturb: [id])
+        // 测试组合键避开默认引导键和常用直达键。
+        let config = Config(leader: .init(key: "pad6", modifiers: Set(Modifier.allCases)), doNotDisturb: [id])
         try ConfigStore.save(config, to: location)
         let engine = HotkeyEngine()
         let model = AppModel(location: location, engine: engine)
         model.refreshHotkeys()
         defer { model.shutDown() }
-        let shortcut = Shortcut(key: "k", modifiers: [.control, .option])
+        let shortcut = Shortcut(key: "pad7", modifiers: Set(Modifier.allCases))
         var entry = Entry(name: "预览测试", kind: .application, value: probe.path, shortcut: shortcut, applicationMode: .quickPeek)
         let controller = QuickPeekController()
         var launchError: String?
@@ -111,6 +112,16 @@ enum Interaction {
         try await ActionExecutor.run(entry)
         try await waitFor("智能切换未能激活应用。") { target()?.isActive == true }
         try await Task.sleep(for: .milliseconds(240))
+        // 前台刚交还就再次触发直达动作，确保同一进程的再次唤起不会被误报为隐藏失败。
+        guard let running = target() else { throw TargetError("连按前测试应用已退出。") }
+        let hide = Task { try await ActionExecutor.run(entry) }
+        try await waitFor("连按时未能隐藏测试应用。") {
+            running.isHidden && !model.quiet && NSWorkspace.shared.frontmostApplication == original
+        }
+        try await ActionExecutor.run(entry)
+        try await waitFor("连按时未能重新显示测试应用。") { running.isActive && !running.isHidden && model.quiet }
+        _ = try await hide.value
+        print("快速隐藏后再次唤起通过")
         let workspace = Entry(name: "重复打开", kind: .workspace, targets: [.init(kind: .application, value: probe.path)])
         try await ActionExecutor.run(workspace)
         guard target()?.isActive == true else { throw TargetError("工作区不应隐藏已在前台的应用。") }

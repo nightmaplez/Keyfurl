@@ -295,13 +295,13 @@ enum Smoke {
         window.appearance = NSAppearance(named: .darkAqua)
         try await snapshot(controller.view, name: "group")
         editor.select(model.config.hotkeys[0])
-        editor.draft.shortcut = .init(key: "q", modifiers: [.command])
+        editor.draft.shortcut = model.config.leader
         precondition(editor.bindingIssue != nil && !editor.canSave)
         try await snapshot(controller.view, name: "conflict")
         editor.cancelChanges()
-        if let reserved = model.systemShortcuts.first(where: { !$0.modifiers.isEmpty }) {
+        if let reserved = model.systemShortcuts.first(where: { !$0.modifiers.isEmpty && $0 != editor.draft.shortcut }) {
             editor.draft.shortcut = reserved
-            precondition(editor.bindingIssue != nil && !editor.canSave)
+            precondition(editor.bindingIssue != nil && editor.shortcutWarning == nil && !editor.canSave)
             editor.cancelChanges()
         }
         editor.create(.website)
@@ -895,6 +895,24 @@ enum Smoke {
         editor.draft.key = plain.key
         saveAndCheckSelection(direct)
         precondition(editor.parent == group.id)
+
+        // 优先覆盖已在系统设置中关闭的截屏键。全程暂停注册，只写临时配置。
+        let screenshot = Shortcut(key: "3", modifiers: [.command, .shift])
+        let common = [screenshot, Shortcut(key: "q", modifiers: [.command]), Shortcut(key: "w", modifiers: [.command])]
+        if let key = common.first(where: { !model.systemShortcuts.contains($0) }) {
+            editor.create(.application, global: true)
+            editor.draft.name = "浏览器"
+            editor.draft.value = "/Applications/Safari.app"
+            editor.draft.shortcut = key
+            precondition(editor.shortcutWarning != nil && editor.bindingIssue == nil && editor.canSave)
+            editor.save()
+            let saved = try ConfigStore.load(from: location)
+            precondition(!editor.dirty && saved.hotkeys.last?.shortcut == key)
+            editor.navigate(to: .leader)
+            editor.leader = key
+            precondition(editor.bindingIssue != nil && !editor.canSave)
+            print("常用组合键提醒、直接保存和引导键冲突检查通过", key.symbols.joined())
+        }
     }
 
     static func availableShortcut(for model: AppModel) throws -> Shortcut {
@@ -1132,7 +1150,7 @@ enum Smoke {
         menu.menuNeedsUpdate(menu.item.menu!)
         precondition(menu.item.menu?.items.first?.title == "Open Launcher Menu")
         let commandQ = Shortcut(key: "q", modifiers: [.command])
-        precondition(ConflictDetector.issue(for: commandQ, in: model.config)?.contains("Quit App") == true)
+        precondition(ConflictDetector.warning(for: commandQ)?.contains("Quit App") == true)
         precondition(QuerySource.clipboard.title == "Clipboard" && EntryKind.group.title == "Group")
         model.needsWelcome = true
         try await snapshot(controller.view, name: "welcome-en-dark")
@@ -1146,7 +1164,7 @@ enum Smoke {
         await nextTurn()
         menu.menuNeedsUpdate(menu.item.menu!)
         precondition(menu.item.menu?.items.first?.title == "展开引导菜单")
-        precondition(ConflictDetector.issue(for: commandQ, in: model.config)?.contains("退出应用") == true)
+        precondition(ConflictDetector.warning(for: commandQ)?.contains("退出应用") == true)
         precondition(editor.dirty && editor.draft == draft && window.effectiveAppearance.name == .aqua)
         let after = try Data(contentsOf: url)
         precondition(after == before)

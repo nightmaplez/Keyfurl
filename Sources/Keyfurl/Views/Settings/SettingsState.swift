@@ -122,6 +122,12 @@ final class SettingsState {
         return ConflictDetector.keepsBinding(draft, in: config.activeProfile)
     }
 
+    var shortcutWarning: String? {
+        guard let shortcut = page == .leader ? leader : draft.shortcut,
+              !model.systemShortcuts.contains(shortcut) else { return nil }
+        return ConflictDetector.warning(for: shortcut)
+    }
+
     var canPreviewShortcut: Bool {
         page == .entry && global && draft.shortcut != nil && bindingIssue == nil && draft.scope.isValid
     }

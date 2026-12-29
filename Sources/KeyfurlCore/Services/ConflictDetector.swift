@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ConflictDetector {
-    private static let reserved: [Shortcut: String.LocalizationValue] = [
+    private static let commonUses: [Shortcut: String.LocalizationValue] = [
         .init(key: "q", modifiers: [.command]): "退出应用",
         .init(key: "w", modifiers: [.command]): "关闭窗口",
         .init(key: "h", modifiers: [.command]): "隐藏应用",
@@ -19,14 +19,17 @@ public enum ConflictDetector {
         .init(key: "5", modifiers: [.command, .shift]): "截屏工具"
     ]
 
+    /// 常见用途只供编辑时提醒。当前系统是否占用由 AppKit 层查询。
+    public static func warning(for shortcut: Shortcut) -> String? {
+        guard let action = commonUses[shortcut] else { return nil }
+        return tr("macOS 常用此组合键执行「\(tr(action))」。仍可直接保存。")
+    }
+
     public static func issue(
         for shortcut: Shortcut, in config: Config, excluding id: UUID? = nil, editingLeader: Bool = false
     ) -> String? {
         guard !shortcut.modifiers.isEmpty else { return tr("请同时按住 ⌘、⌥、⌃ 或 ⇧ 中的至少一个键。") }
         guard KeyMap.code(for: shortcut.key) != nil else { return tr("暂不支持该按键，请换一个键。") }
-        if let action = reserved[shortcut] {
-            return tr("macOS 常用这个组合键来\(tr(action))，请换一个组合。")
-        }
         if !editingLeader && config.leader == shortcut { return tr("这个组合已用作引导键。") }
         if editingLeader, let other = config.profiles.lazy.flatMap(\.hotkeys).first(where: { $0.shortcut == shortcut }) {
             return tr("「\(other.name)」已使用这个快捷键。")

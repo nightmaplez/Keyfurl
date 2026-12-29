@@ -354,13 +354,25 @@ final class ConfigStoreTests: XCTestCase {
             menu.menu[1].key = menu.menu[0].key
             var duplicate = Config.sample
             duplicate.hotkeys[0].shortcut = duplicate.hotkeys[1].shortcut
-            let reserved = Config(leader: Shortcut(key: "q", modifiers: [.command]))
             try JSONEncoder().encode(duplicate).write(to: file)
             XCTAssertEqual(try ConfigStore.load(from: file), duplicate)
-            for config in [global, menu, reserved] {
+            let invalid = Config(leader: Shortcut(key: "q", modifiers: []))
+            for config in [global, menu, invalid] {
                 try JSONEncoder().encode(config).write(to: file)
                 XCTAssertThrowsError(try ConfigStore.load(from: file))
             }
+        }
+    }
+
+    func testCommonShortcutWarningsDoNotPreventSavingOrReloading() throws {
+        try withFile { file in
+            var config = Config(leader: .init(key: "4", modifiers: [.shift, .command]))
+            let app = Entry(name: "浏览器", kind: .application, value: "/Applications/Safari.app",
+                            shortcut: .init(key: "3", modifiers: [.command, .shift]))
+            try config.upsert(app, parent: nil, global: true)
+            try ConfigStore.save(config, to: file)
+            XCTAssertEqual(try ConfigStore.load(from: file), config)
+            XCTAssertEqual(try ConfigStore.openActive(from: file).config, config)
         }
     }
 
