@@ -139,10 +139,23 @@ enum Interaction {
         }
         try await waitFor("智能切换未能隐藏前台应用。") { target()?.isHidden == true }
         print("预览中断、后台唤起、工作区保持前台与智能隐藏通过")
+        entry.cycleWindows = false
+        try await ActionExecutor.run(entry)
+        try await waitFor("两个测试窗口未恢复。") { running.isActive && visibleWindowCount(running) == 2 }
+        // 隐藏整个应用不应改变用户已最小化的窗口。
+        try await removeWindows("minimize", in: running, remaining: 1)
+        try await ActionExecutor.run(entry)
+        try await waitFor("未隐藏测试应用。") { running.isHidden && !running.isActive && visibleWindowCount(running) == 0 }
+        try await ActionExecutor.run(entry)
+        try await waitFor("未重新显示测试应用。") { running.isActive && !running.isHidden && visibleWindowCount(running) > 0 }
+        try await Task.sleep(for: .milliseconds(500))
+        guard visibleWindowCount(running) == 1 else { throw TargetError("取消隐藏时误恢复了已最小化的窗口。") }
+        print("取消隐藏时保留其他窗口的最小化状态通过")
+        try await ActionExecutor.run(entry)
+        try await waitFor("隐藏后没有归还前台。") { running.isHidden && NSWorkspace.shared.frontmostApplication == original }
         target()?.terminate()
         try await waitFor("测试应用未退出。") { target() == nil }
         entry.applicationMode = .quickPeek
-        entry.cycleWindows = false
         controller.press(entry)
         try await Task.sleep(for: .milliseconds(QuickPeekState.delayMilliseconds + 24))
         controller.release(shortcut)
@@ -192,7 +205,7 @@ enum Interaction {
         try await waitFor("切回应用后设置窗口没有恢复焦点。") { NSApp.isActive && window.isKeyWindow }
         precondition(model.editor === editor && editor.dirty)
 
-        try await checkReopen(other, probe: probe)
+        try await checkReopen(other, probe: probe, model: model)
         try await waitFor("测试应用隐藏后未回到设置窗口。") { NSApp.isActive && window.isKeyWindow }
 
         RunLoop.main.perform(inModes: [.modalPanel]) {
@@ -226,31 +239,37 @@ enum Interaction {
         }.count ?? -1
     }
 
-    static func checkReopen(_ app: NSRunningApplication, probe: URL) async throws {
+    static func removeWindows(_ action: String, in app: NSRunningApplication, remaining: Int = 0) async throws {
         guard let id = app.bundleIdentifier else { throw TargetError("测试进程缺少标识。") }
+        try await waitFor("操作前测试窗口不可见。") { visibleWindowCount(app) > remaining }
+        DistributedNotificationCenter.default().postNotificationName(.init(id + "." + action), object: nil,
+                                                                     userInfo: nil, deliverImmediately: true)
+        try await waitFor("测试窗口未能关闭或最小化。") { visibleWindowCount(app) == remaining }
+    }
+
+    static func checkReopen(_ app: NSRunningApplication, probe: URL, model: AppModel) async throws {
         let entry = Entry(name: "重新打开测试", kind: .application, value: probe.path, key: "w")
-        func removeWindows(_ action: String) async throws {
-            try await waitFor("操作前测试窗口不可见。") { visibleWindowCount(app) > 0 }
-            DistributedNotificationCenter.default().postNotificationName(.init(id + "." + action), object: nil,
-                                                                         userInfo: nil, deliverImmediately: true)
-            try await waitFor("测试窗口未能关闭或最小化。") { visibleWindowCount(app) == 0 }
-        }
-        try await removeWindows("close")
+        try await removeWindows("close", in: app)
         guard !app.isActive && !app.isHidden else { throw TargetError("测试应用没有留在后台。") }
         try await ActionExecutor.run(entry)
         try await waitFor("后台应用未激活。") { app.isActive }
         try await waitFor("后台应用已激活，但关闭的窗口没有恢复。") { visibleWindowCount(app) == 1 }
-        try await removeWindows("close")
+        try await removeWindows("close", in: app)
         guard app.isActive else { throw TargetError("关闭窗口后测试应用未保持前台。") }
         try await ActionExecutor.run(entry)
         try await waitFor("前台无窗口时应恢复主窗口。") { app.isActive && visibleWindowCount(app) == 1 }
-        try await removeWindows("minimize")
+        try await removeWindows("close", in: app)
+        app.hide()
+        try await waitFor("无窗口应用未隐藏。") { app.isHidden && NSApp.isActive }
+        model.execute(entry)
+        try await waitFor("取消隐藏后没有普通窗口，应请求重开。") { app.isActive && visibleWindowCount(app) == 1 }
+        try await removeWindows("minimize", in: app)
         try await ActionExecutor.run(entry)
         try await waitFor("最小化的窗口没有恢复。") { app.isActive && visibleWindowCount(app) == 1 }
         // 窗口在 Dock 还原动画开始时已可见，等动画结束后再检查隐藏。
         try await Task.sleep(for: .milliseconds(500))
         try await ActionExecutor.run(entry)
         try await waitFor("窗口恢复后再次触发未隐藏应用。") { app.isHidden }
-        print("后台关闭、前台关闭、最小化后恢复窗口与再次隐藏通过")
+        print("前台、后台、隐藏时无窗口及最小化后恢复窗口与再次隐藏通过")
     }
 }

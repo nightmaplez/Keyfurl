@@ -113,6 +113,35 @@ enum Smoke {
             }
         }
 
+        // 取消隐藏会让目标接过一次前台。随后发生的中断或其他前台变化必须撤销重开请求。
+        for change in Change.allCases {
+            var pid: pid_t = 101
+            var website = WebsiteAction()
+            website.frontmostApplication = { ("app.test", pid) }
+            var pending: ActionContext?
+            website.prepare = { _, context in pending = context; return { _ in } }
+            let model = AppModel(location: location, website: website)
+            defer { model.shutDown() }
+            model.execute(plain)
+            await nextTurn()
+            guard let pending else { throw TargetError("未取得交付条件。") }
+            pid = 102
+            model.frontmostChanged(to: "app.test", pid: pid)
+            precondition(pending.canReopenApplication())
+            switch change {
+            case .none: break
+            case .pause: model.togglePause()
+            case .record: model.setRecording(true)
+            case .newer: model.execute(next)
+            case .switched, .switchedBack:
+                pid = 103
+                model.frontmostChanged(to: "app.test", pid: pid)
+                if change == .switchedBack { pid = 102 }
+            }
+            precondition(pending.canReopenApplication() == (change == .none))
+            precondition(model.shortcutRegistrations.isEmpty && NSApp == nil)
+        }
+
         // 置前取消不参与动态来源授权。通知补到、排队时换进程和读取中失焦都不能继续传值。
         enum Switch: CaseIterable { case beforeTrigger, queued, duringSelection, duringPrepare }
         for timing in Switch.allCases {

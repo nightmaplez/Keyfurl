@@ -45,7 +45,7 @@ Built natively with SwiftUI, AppKit, and macOS system services with **zero third
   - Global Do Not Disturb app list automatically pauses shortcuts while excluded apps are frontmost and resumes upon switching away, independent of manual pause.
 - **Quick Peek, Window Cycling & Workspaces**:
   - **Quick Peek**: Hold a direct app shortcut longer than 140 ms to temporarily reveal the app; release to return immediately to your previous window.
-  - **Smart Toggle & Window Cycling** — When no normal window is visible on the current Space, Keyfurl asks the app to reopen, much like clicking its Dock icon. The app decides which window to restore. Trigger the shortcut again with a window in front to hide the app, or enable *Cycle Windows* to cycle through its visible standard windows on the current Space.
+  - **Smart Toggle & Window Cycling** — Keyfurl unhides a hidden app first, leaving minimized windows alone. If no normal window is visible on the current Space, Keyfurl asks the app to reopen, much like clicking its Dock icon. The app decides which window to restore. Trigger the shortcut again with a window in front to hide the app, or enable *Cycle Windows* to cycle through its visible standard windows on the current Space.
   - **Workspaces**: Launch up to 12 apps, websites, files, or folders in order with a single action, with batch selection from existing actions.
 - **Browser Routing & Dynamic Queries**:
   - Route specific websites to Safari, Chrome, Arc, Brave, Edge, Firefox, or Orion, including verified local profile selection and private/incognito windows for Chrome, Brave, and Edge.

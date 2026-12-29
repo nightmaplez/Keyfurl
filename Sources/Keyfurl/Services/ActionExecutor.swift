@@ -45,7 +45,7 @@ enum ActionExecutor {
         switch entry.kind {
         case .application:
             let url = try localTarget(entry)
-            _ = try await activate(url, name: entry.name, toggle: toggle, cycleWindows: entry.cycleWindows)
+            _ = try await activate(url, name: entry.name, toggleEntry: toggle ? entry : nil, context: website.context)
         case .website:
             let url = try await QueryResolver.resolve(entry, input: input, website: website)
             try website.context.check()
@@ -65,31 +65,44 @@ enum ActionExecutor {
         }
     }
 
-    static func activate(_ url: URL, name: String, toggle: Bool = false,
-                         cycleWindows: Bool = false) async throws -> NSRunningApplication {
+    static func activate(_ url: URL, name: String, toggleEntry: Entry? = nil,
+                         context: ActionContext = .init()) async throws -> NSRunningApplication {
         guard let identifier = Bundle(url: url)?.bundleIdentifier else {
             throw TargetError(tr("无法识别这个应用，请重新选择。"))
         }
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
-            .first { !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == url.path }
-        if let running {
-            // 激活进程不一定会显示主窗口。无可见窗口时，像点击 Dock 一样交给应用处理重新打开。
-            let frames = toggle ? WindowCycler.visibleFrames(running.processIdentifier) : nil
+        guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            .first(where: { !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == url.path })
+        else { return try await openApplication(url, name: name) }
+
+        let hidden = running.isHidden
+        if hidden {
+            running.unhide()
+        } else {
+            let frames = toggleEntry == nil ? nil : WindowCycler.visibleFrames(running.processIdentifier)
             if running.activationPolicy == .regular, frames?.isEmpty == true {
                 cycler.reset()
                 return try await openApplication(url, name: name)
             }
             if running.isActive {
-                if !toggle { return running }
-                if cycleWindows, try cycler.raiseNext(in: running, onScreen: frames) { return running }
+                guard let toggleEntry else { return running }
+                if toggleEntry.cycleWindows, try cycler.raiseNext(in: running, onScreen: frames) { return running }
                 guard running.isActive else { return running }
                 try await hide(running, name: name)
                 return running
             }
-            if running.isHidden { running.unhide() }
-            NSApp.yieldActivation(to: running)
-            if running.activate(options: []) { return running }
         }
+        NSApp.yieldActivation(to: running)
+        guard running.activate(options: []) else { return try await openApplication(url, name: name) }
+        guard hidden, let toggleEntry, running.activationPolicy == .regular else { return running }
+
+        // 隐藏会让所有窗口暂时离开屏幕列表，甚至比 isHidden 的变化更晚恢复。
+        // 立即激活，等系统还原窗口后只复查一次，避免误打开其他已最小化的窗口。
+        try await Task.sleep(for: .milliseconds(180))
+        guard context.canReopenApplication(), running.isActive, !running.isHidden, !running.isTerminated,
+              NSWorkspace.shared.frontmostApplication == running,
+              WindowCycler.visibleFrames(running.processIdentifier)?.isEmpty == true,
+              try localTarget(toggleEntry) == url else { return running }
+        cycler.reset()
         return try await openApplication(url, name: name)
     }
 

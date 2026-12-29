@@ -7,6 +7,7 @@ typealias FrontmostApplication = (bundleID: String?, pid: pid_t?)
 struct ActionContext {
     var selectionPID: pid_t?
     var canActivateFolder: @MainActor () -> Bool = { true }
+    var canReopenApplication: @MainActor () -> Bool = { true }
     var isCurrent: @MainActor () -> Bool = { true }
 
     @MainActor func check() throws {

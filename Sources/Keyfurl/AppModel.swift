@@ -42,7 +42,7 @@ final class AppModel {
     @ObservationIgnored private let input = QueryInputController()
     @ObservationIgnored private let peek = QuickPeekController()
     @ObservationIgnored private let workspaceTasks = WorkspaceTasks()
-    @ObservationIgnored private var actionGeneration = (system: 0, quiet: 0, input: 0, folder: 0)
+    @ObservationIgnored private var actionGeneration = (system: 0, quiet: 0, input: 0, folder: 0, reopen: 0)
     @ObservationIgnored private let website: WebsiteAction
     @ObservationIgnored private let events = ApplicationEvents()
     @ObservationIgnored private let modifierMonitor = ModifierMonitor()
@@ -249,7 +249,7 @@ final class AppModel {
         guard registeredFrontmost != application else { return false }
         registeredFrontmost = application
         if hud.isOpen { hud.dismiss() }
-        cancelPendingFocus(restore: false)
+        cancelPendingFocus(restore: false, frontmostChanged: true)
         return true
     }
 
@@ -379,6 +379,7 @@ final class AppModel {
     // 设置里的「立即测试」没有快捷键上下文，仍须检查系统代次和选区来源。
     func execute(_ entry: Entry) {
         actionGeneration.folder &+= 1
+        actionGeneration.reopen &+= 1
         execute(entry, source: nil, folderGeneration: actionGeneration.folder)
     }
 
@@ -398,6 +399,11 @@ final class AppModel {
                 guard let self, let pid, self.actionGeneration.folder == folderGeneration else { return false }
                 let live = self.currentForeground()
                 return live.application.pid == pid && live.generation == generation
+            },
+            canReopenApplication: { [weak self, generation = actionGeneration.reopen] in
+                // 允许目标应用自身接过前台，期间切到第三个应用或发起新动作就放弃复查。
+                guard let self, self.actionGeneration.reopen == generation else { return false }
+                return self.currentForeground().generation == origin.generation &+ 1
             }
         ) { [weak self, actionGeneration] in
             guard let self, !self.events.isSuspended, self.actionGeneration.system == actionGeneration.system else { return false }
@@ -434,7 +440,8 @@ final class AppModel {
         }
     }
 
-    private func cancelPendingFocus(restore: Bool = true) {
+    private func cancelPendingFocus(restore: Bool = true, frontmostChanged: Bool = false) {
+        if !frontmostChanged { actionGeneration.reopen &+= 1 }
         actionGeneration.folder &+= 1
         cancelPendingInput(restore: restore)
     }
