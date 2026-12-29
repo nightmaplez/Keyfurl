@@ -79,6 +79,8 @@ Keyfurl 坚持最小权限原则与透明边界：
 - `Keyfurl-<version>-universal.dmg`：打开镜像后将 `Keyfurl.app` 拖入 `Applications` 文件夹。
 - `Keyfurl-<version>-universal.zip`：解压后将 `Keyfurl.app` 移入 `/Applications`。
 
+安装后，点按菜单栏中的 **检查更新…**，也可以从 **通用设置 → 关于 Keyfurl** 检查。Keyfurl 仅在你发起检查时访问 GitHub Releases，在本机比较当前版本与最新公开正式版。发现新版后，点按 **前往 GitHub 下载** 查看发布说明并选择安装包。检查不会上传配置、自动下载或安装。
+
 > [!NOTE]
 > **关于开源版代码签名（Ad-hoc 签名 / 未公证）**
 >

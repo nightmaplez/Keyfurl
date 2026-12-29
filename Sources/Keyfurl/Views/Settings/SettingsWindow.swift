@@ -8,6 +8,7 @@ struct SettingsRoot: View {
     private var model: AppModel { editor.model }
 
     var body: some View {
+        @Bindable var updates = editor.updates
         Group {
             if model.needsWelcome {
                 Welcome(model: model).background(Color(nsColor: .windowBackgroundColor))
@@ -48,6 +49,9 @@ struct SettingsRoot: View {
         .onChange(of: editor.dirty) { _, dirty in
             if !dirty { model.cloud.resumeIfDeferred() }
         }
+        .sheet(isPresented: $updates.isPresented) {
+            UpdateCheckSheet(checker: updates)
+        }
         .alert("Keyfurl", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             if let copy = model.conflictCopy {
                 Button(tr("另存副本…")) {
@@ -79,6 +83,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var editor: SettingsState?
 
     init(model: AppModel) { self.model = model }
+
+    var canCheckForUpdates: Bool {
+        window?.attachedSheet == nil && editor?.updates.isPresented != true && !model.recording && model.errorMessage == nil
+    }
+
+    func checkForUpdates() {
+        guard canCheckForUpdates else { return }
+        // 复用当前设置窗口，保留正在编辑的项目和未保存的草稿。
+        present()
+        editor?.updates.isPresented = true
+    }
 
     func reveal(_ status: ShortcutStatus) {
         guard status.entry(in: model.config) != nil else { return }
@@ -126,6 +141,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
+        editor?.updates.isPresented = false
         model.setRecording(false)
         model.needsWelcome = false
         editor = nil

@@ -208,6 +208,10 @@ enum Smoke {
             try await checkDisplay(in: folder)
             return
         }
+        if CommandLine.arguments.dropFirst(2).first == "--updates" {
+            try await checkUpdates(in: folder)
+            return
+        }
         if CommandLine.arguments.dropFirst().first == "--import-preview" {
             try checkImportPreview(in: folder)
             print("导入预览、查询去向与按钮布局、取消导入和热键隔离检查通过")
@@ -1153,6 +1157,74 @@ enum Smoke {
             if let match = descendant(type, in: child) { return match }
         }
         return nil
+    }
+
+    // 通过真实菜单打开设置表单。全部检查使用合成结果，不访问网络或打开浏览器。
+    static func checkUpdates(in folder: URL) async throws {
+        let location = folder.appendingPathComponent("updates.json")
+        let model = AppModel(location: location)
+        defer { model.shutDown() }
+        model.needsWelcome = false
+        model.togglePause()
+        let before = try Data(contentsOf: location)
+        let settings = SettingsWindow(model: model)
+        let status = StatusMenu(model: model, settings: settings)
+        defer { NSStatusBar.system.removeStatusItem(status.item) }
+        let window = settings.present()
+        defer { window.close() }
+        guard let editor = model.editor, let menu = status.item.menu else { throw TargetError("未建立设置和菜单。") }
+        editor.draft.name = "保留草稿"
+        let draft = editor.draft
+        var calls = 0, cancelled = false
+        let available = UpdateCheck.available(version: "1.10.2", page: UpdateCheck.releasesPage)
+        let expected: [UpdateCheck?] = [nil, .failed(.network), available, .current]
+        editor.updates.fetch = {
+            calls += 1
+            switch calls {
+            case 1:
+                do { try await Task.sleep(for: .seconds(10)) } catch { cancelled = true }
+                return .current
+            case 2: return .failed(.network)
+            case 3: return available
+            default: return .current
+            }
+        }
+        status.menuNeedsUpdate(menu)
+        guard let index = menu.items.firstIndex(where: { $0.title == tr("检查更新…") }) else {
+            throw TargetError("找不到检查更新入口。")
+        }
+        precondition(calls == 0 && status.validateMenuItem(menu.items[index]))
+        for (offset, name) in ["checking", "offline", "available", "current"].enumerated() {
+            if offset == 2 {
+                model.display.language = .english
+                model.display.appearance = .dark
+                editor.updates.check()
+                editor.updates.check()
+            } else {
+                menu.performActionForItem(at: index)
+                settings.checkForUpdates()
+            }
+            try await Task.sleep(for: .milliseconds(350))
+            guard let sheet = window.attachedSheet, let view = sheet.contentView,
+                  !status.validateMenuItem(menu.items[index]) else { throw TargetError("检查更新表单未显示或允许重复打开。") }
+            try await snapshot(view, name: "update-" + name)
+            precondition(calls == offset + 1 && editor.updates.result == expected[offset] && editor.dirty && editor.draft == draft)
+            if offset == 1 { continue } // 断网后在原表单内重试。
+            editor.updates.isPresented = false
+            for _ in 0..<40 {
+                if cancelled && settings.canCheckForUpdates { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            guard window.attachedSheet == nil && cancelled && settings.canCheckForUpdates else {
+                throw TargetError("检查更新取消异常，仍显示表单 \(window.attachedSheet != nil)，已取消请求 \(cancelled)，可再次检查 \(settings.canCheckForUpdates)。")
+            }
+        }
+        status.menuNeedsUpdate(menu)
+        precondition(menu.items.contains { $0.title == "Check for Updates…" })
+        let after = try Data(contentsOf: location)
+        precondition(before == after && editor.dirty && editor.draft == draft)
+        editor.cancelChanges()
+        print("检查更新的按需请求、取消、重复点击、重试、新版、当前版本和草稿保护通过")
     }
 
     static func checkDisplay(in folder: URL) async throws {

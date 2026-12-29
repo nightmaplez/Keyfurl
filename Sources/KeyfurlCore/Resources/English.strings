@@ -526,3 +526,21 @@
 "使用图标" = "Use Icon";
 "图标预览" = "Icon preview";
 "正在载入图片…" = "Loading image…";
+
+"检查更新…" = "Check for Updates…";
+"正在检查更新…" = "Checking for Updates…";
+"正在从 GitHub 获取 Keyfurl 的最新正式版信息。" = "Looking for the latest stable release of Keyfurl on GitHub.";
+"已是最新版本" = "You’re Up to Date";
+"你正在使用 Keyfurl %@，目前没有可用的更新。" = "You’re running Keyfurl %@. No updates are available.";
+"发现新版本 Keyfurl %@" = "Keyfurl %@ Is Available";
+"当前版本为 %@。你可以在 GitHub 上查看更新说明并下载新版。" = "You’re running version %@. Visit GitHub to read the release notes and download the update.";
+"前往 GitHub 下载" = "Download on GitHub";
+"稍后" = "Later";
+"无法检查更新" = "Couldn’t Check for Updates";
+"无法连接到 GitHub。请检查网络连接后重试。" = "Can’t connect to GitHub. Check your internet connection and try again.";
+"GitHub 暂时限制了请求，请稍后重试。" = "GitHub is limiting requests. Please try again later.";
+"在 GitHub 上找不到公开的正式版。" = "No public stable release was found on GitHub.";
+"无法识别 GitHub 返回的版本信息。" = "GitHub returned unreadable version information.";
+"GitHub 暂时无法提供更新信息，请稍后重试。" = "Update information is unavailable on GitHub. Please try again later.";
+"查看发布页" = "View Releases";
+"无法打开发布页，请检查默认浏览器。" = "Can’t open the release page. Check your default browser.";

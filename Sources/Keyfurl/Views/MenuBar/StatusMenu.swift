@@ -2,7 +2,7 @@ import AppKit
 import KeyfurlCore
 
 @MainActor
-final class StatusMenu: NSObject, NSMenuDelegate {
+final class StatusMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let model: AppModel
     let settings: SettingsWindow
@@ -94,7 +94,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add(model.registrationIssues.isEmpty ? tr("设置…") : tr("设置…  ·  有快捷键未生效"), "gearshape", #selector(openSettings), key: ",")
+        add(tr("检查更新…"), "arrow.triangle.2.circlepath", #selector(checkForUpdates))
         add(tr("退出 Keyfurl"), "power", #selector(quit), key: "q")
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action != #selector(checkForUpdates) || settings.canCheckForUpdates
     }
 
     @objc private func show() { DispatchQueue.main.async { self.model.showHUD() } }
@@ -109,6 +114,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if model.errorMessage != nil { settings.present() }
     }
     @objc private func openSettings() { settings.present() }
+    @objc private func checkForUpdates() { settings.checkForUpdates() }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

@@ -59,6 +59,9 @@ struct General: View {
                         Text(tr("关于 Keyfurl")).font(.system(size: 15, weight: .semibold))
                         Text(tr("版本 ") + Brand.version).foregroundStyle(.secondary).font(.callout)
                     }
+                    Spacer(minLength: 8)
+                    Button(tr("检查更新…")) { editor.updates.isPresented = true }
+                        .disabled(model.recording)
                 }
             }
             .frame(maxWidth: 672, alignment: .leading)

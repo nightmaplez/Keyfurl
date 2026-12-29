@@ -79,6 +79,8 @@ Download the latest Universal Binary (supports both **Apple Silicon** and **Inte
 - `Keyfurl-<version>-universal.dmg`: Open the disk image and drag `Keyfurl.app` into `Applications`.
 - `Keyfurl-<version>-universal.zip`: Unzip and move `Keyfurl.app` into `/Applications`.
 
+After installing, choose **Check for Updates…** from the menu bar or **General → About Keyfurl**. Keyfurl contacts GitHub Releases only when you request a check and compares versions locally. If a newer stable version is available, choose **Download on GitHub** to read the release notes and pick an installer. Checks never upload your configuration or automatically download or install updates.
+
 > [!NOTE]
 > **About Open-Source Code Signing (Ad-hoc / Unnotarized)**
 >

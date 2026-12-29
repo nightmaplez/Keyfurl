@@ -51,6 +51,7 @@ final class SettingsState {
     private var newEntry: Entry?
     var isNew: Bool { newEntry != nil }
     var editingProfile = false
+    let updates = UpdateChecker()
     struct IconRequest: Identifiable {
         let id = UUID()
         let url: URL
