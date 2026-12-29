@@ -15,6 +15,8 @@ final class InterfaceLanguageTests: XCTestCase {
         XCTAssertEqual(english.text("展开引导菜单"), "Open Launcher Menu")
         XCTAssertEqual(english.text("辅助功能已授权"), "Accessibility access granted")
         XCTAssertEqual(english.text("请填写有效的 HTTP 或 HTTPS 网址。"), "Enter a valid HTTP or HTTPS URL.")
+        XCTAssertEqual(english.text("动态路径段不能是「.」或「..」，浏览器会改变目标路径。请更换内容。"),
+                       "A dynamic path segment can’t be “.” or “..” because the browser would change the destination path. Use a different value.")
     }
 
     func testDropAndGroupEnglishLabelsAndCounts() {

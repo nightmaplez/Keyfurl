@@ -91,6 +91,7 @@ public struct WorkspaceTarget: Identifiable, Codable, Equatable, Sendable {
         id = try fields.decode(UUID.self, forKey: .id)
         kind = try fields.decode(Kind.self, forKey: .kind)
         value = try fields.decode(String.self, forKey: .value)
+        if kind == .website { value = try decoder.migrateWebsitePath(value) }
         browser = try fields.decodeIfPresent(WebBrowser.self, forKey: .browser)
         browserProfile = try fields.decodeIfPresent(String.self, forKey: .browserProfile)
         privateBrowsing = try fields.decodeIfPresent(Bool.self, forKey: .privateBrowsing) ?? false

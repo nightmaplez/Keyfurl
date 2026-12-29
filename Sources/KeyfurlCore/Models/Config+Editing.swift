@@ -73,7 +73,7 @@ public struct BindingDraft {
 
     public func issue(in config: Config, occupied: Set<Shortcut>) -> String? {
         if let shortcut = entry.shortcut {
-            if occupied.contains(shortcut), !ConflictDetector.keepsBinding(entry, in: config.activeProfile) {
+            if occupied.contains(shortcut), !ConflictDetector.keepsBinding(self, in: config) {
                 return tr("这个组合已由 macOS 使用，请换一个组合。")
             }
             if let issue = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id) { return issue }

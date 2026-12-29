@@ -110,6 +110,37 @@ final class GroupShortcutTests: XCTestCase {
         XCTAssertNil(draft.issue(in: config, occupied: []))
     }
 
+    func testOccupiedGroupCanBeRenamedUnderDisabledAncestorButCannotBeReactivated() throws {
+        let group = makeGroup()
+        let parent = Entry(name: "父组", key: "p", children: [group])
+        let outer = Entry(name: "停用", enabled: false, key: "d", children: [parent])
+        let enabled = Entry(name: "启用", key: "e")
+        let config = Config(menu: [outer, enabled])
+        var draft = BindingDraft(group, parent: parent.id)
+        draft.entry.name = "改名"
+        XCTAssertTrue(ConflictDetector.keepsBinding(draft, in: config))
+        XCTAssertNil(draft.issue(in: config, occupied: [shortcut]))
+        var saved = config
+        try saved.upsert(draft.entry, parent: draft.parent, global: draft.global)
+        XCTAssertNil(ConflictDetector.systemConflict(in: saved, occupied: [shortcut], existing: config))
+        XCTAssertTrue(try XCTUnwrap(saved.path(to: group.id).last).enabled)
+        XCTAssertEqual(saved.path(to: group.id).last?.name, "改名")
+
+        var reactivated = saved
+        reactivated.menu[0].enabled = true
+        XCTAssertEqual(ConflictDetector.systemConflict(in: reactivated, occupied: [shortcut], existing: saved), shortcut)
+        for destination in [enabled.id, nil] {
+            draft.parent = destination
+            XCTAssertFalse(ConflictDetector.keepsBinding(draft, in: saved))
+            XCTAssertNotNil(draft.issue(in: saved, occupied: [shortcut]))
+            var moved = saved
+            try moved.upsert(draft.entry, parent: destination, global: false)
+            XCTAssertEqual(ConflictDetector.systemConflict(in: moved, occupied: [shortcut], existing: saved), shortcut)
+        }
+        draft.parent = outer.id
+        XCTAssertNil(draft.issue(in: saved, occupied: [shortcut]))
+    }
+
     func testInitialPathKeepsBreadcrumbsBackSearchAndKeyboardNavigation() {
         let group = makeGroup()
         let outer = Entry(name: "外层", key: "a", children: [group])

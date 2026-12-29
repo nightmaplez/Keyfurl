@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import KeyfurlCore
+@testable import KeyfurlCore
 
 final class WebsitePathTests: XCTestCase {
     private func resolve(_ entry: Entry, _ values: [QuerySource: String]) throws -> URL {
@@ -41,13 +41,27 @@ final class WebsitePathTests: XCTestCase {
         XCTAssertEqual(ImportPreview(Config(menu: [entry])).destinations.first?.sources, [.clipboard])
     }
 
-    func testDotSegmentsEncodedAfterJoiningAllParts() throws {
-        let entry = Entry(kind: .website, value: "example.org/{input}/.{input}/{input}{input}/a{input}/")
-        XCTAssertEqual(try resolve(entry, [.input: "."]).absoluteString,
-                       "https://example.org/%2E/%2E%2E/%2E%2E/a./")
-        let item = Entry(kind: .website, value: "example.org/x/{selection}")
-        XCTAssertEqual(try resolve(item, [.selection: ".."]).absoluteString, "https://example.org/x/%2E%2E")
-        XCTAssertEqual(try resolve(item, [.selection: "../y"]).absoluteString, "https://example.org/x/..%2Fy")
+    func testRejectsDynamicDotSegmentsAfterJoiningAllParts() throws {
+        for (segment, input) in [("{input}", "."), ("{input}", ".."), (".{input}", "."), ("{input}.", "."),
+                                 ("{input}{input}", "."), ("%2e{input}", "."), ("{input}%2E", "."),
+                                 ("{selection}{clipboard}", ".")] {
+            let entry = Entry(kind: .website, value: "example.org/safe/\(segment)/leaf")
+            XCTAssertThrowsError(try resolve(entry, [.input: input, .selection: ".", .clipboard: "."]), segment) {
+                guard case QueryError.dotSegment = $0 else { return XCTFail("应明确报告动态点段") }
+            }
+        }
+    }
+
+    func testBrowserDotSegmentRecognitionDoesNotDecodeUserPercentSignsTwice() throws {
+        for encoded in [".", "..", "%2E", "%2e", ".%2e", "%2E.", "%2e%2E", "%2E%2e"] {
+            XCTAssertTrue(QueryTemplate.isDotSegment(encoded), encoded)
+        }
+        let item = Entry(kind: .website, value: "example.org/safe/{selection}/leaf")
+        for (input, encoded) in [("../y", "..%2Fy"), ("%2e", "%252e"), ("%2E%2e", "%252E%252e"), ("...", "..."), (".a", ".a")] {
+            XCTAssertEqual(try resolve(item, [.selection: input]).absoluteString, "https://example.org/safe/\(encoded)/leaf")
+        }
+        let fixed = Entry(kind: .website, value: "example.org/./%2E%2E/a{input}", query: "q={input}")
+        XCTAssertEqual(try resolve(fixed, [.input: ".."]).absoluteString, "https://example.org/./%2E%2E/a..?q=..")
     }
 
     func testMalformedLocationsAreRejectedInConfigAndEditing() throws {

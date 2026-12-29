@@ -39,6 +39,23 @@ public enum EntryKind: String, CaseIterable, Codable, Sendable {
     case group, application, website, file, workspace
 }
 
+extension Decoder {
+    /// 在源版本仍可用时升级旧网站和工作区网址，避免旧字面量被 v6 解析为动态内容。
+    func migrateWebsitePath(_ raw: String) throws -> String {
+        guard sourceVersion < 6, let path = URLNormalizer.address(raw)?.path,
+              path.unicodeScalars.contains(where: { $0 == "{" || $0 == "}" }) else { return raw }
+        guard !QuerySource.allCases.contains(where: { path.utf8.contains($0.token.utf8) }) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: codingPath, debugDescription: "旧版不支持路径占位符。"))
+        }
+        // 协议和主机部分已排除花括号。保留原有转义、查询和片段，不重新编码整个网址。
+        let scalars = raw.unicodeScalars
+        let end = scalars.firstIndex { $0 == "?" || $0 == "#" } ?? scalars.endIndex
+        return String(scalars[..<end])
+            .replacingOccurrences(of: "{", with: "%7B", options: .literal)
+            .replacingOccurrences(of: "}", with: "%7D", options: .literal) + String(scalars[end...])
+    }
+}
+
 public struct Entry: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID
     public var name: String
@@ -109,14 +126,9 @@ public struct Entry: Identifiable, Codable, Equatable, Sendable {
         name = try fields.decode(String.self, forKey: .name)
         kind = try fields.decode(EntryKind.self, forKey: .kind)
         value = try fields.decodeIfPresent(String.self, forKey: .value) ?? ""
-        if decoder.sourceVersion < 6 {
-            if kind == .group, fields.contains(.shortcut) || fields.contains(.scope) {
-                throw DecodingError.dataCorruptedError(forKey: .kind, in: fields, debugDescription: "旧版分组不支持直达快捷键和作用域。")
-            }
-            if kind == .website, let path = URLNormalizer.address(value)?.path,
-               QuerySource.allCases.contains(where: { path.utf8.contains($0.token.utf8) }) {
-                throw DecodingError.dataCorruptedError(forKey: .value, in: fields, debugDescription: "旧版不支持路径占位符。")
-            }
+        if kind == .website { value = try decoder.migrateWebsitePath(value) }
+        if decoder.sourceVersion < 6, kind == .group, fields.contains(.shortcut) || fields.contains(.scope) {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: fields, debugDescription: "旧版分组不支持直达快捷键和作用域。")
         }
         emoji = try fields.decodeIfPresent(String.self, forKey: .emoji)
         customIcon = decoder.sourceVersion >= 5 ? try fields.decodeIfPresent(CustomIcon.self, forKey: .customIcon) : nil

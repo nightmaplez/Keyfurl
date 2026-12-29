@@ -553,6 +553,7 @@
 "请选择不超过 64 KiB 的普通 .webloc 文件。" = "Choose a regular .webloc file no larger than 64 KiB.";
 "无法从 .webloc 文件中读取网址。" = "Couldn’t read a URL from this .webloc file.";
 "工作区网址不能包含动态占位符。" = "Workspace URLs can’t contain dynamic placeholders.";
+"动态路径段不能是「.」或「..」，浏览器会改变目标路径。请更换内容。" = "A dynamic path segment can’t be “.” or “..” because the browser would change the destination path. Use a different value.";
 "已添加 %lld 项，跳过无效 %lld 项、重复 %lld 项、超限 %lld 项。" = "Added %lld. Skipped %lld invalid, %lld duplicate, and %lld over the limit. ";
 "可选，直接打开此分组" = "Optional. Open this group directly.";
 "清除直达快捷键" = "Clear direct shortcut";

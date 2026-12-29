@@ -36,11 +36,13 @@ extension SettingsState {
         let profile = config.activeProfileID
         let startPage = page
         pendingDrop?.cancel()
+        // 跨进程拖放的授权限于 onDrop 回调。返回前必须为每一项发起所有表示的加载。
+        let items = providers.map(PendingTarget.init)
         pendingDrop = Task { [weak self] in
             var results = [Result<Entry, Error>]()
-            for provider in providers {
+            for item in items {
                 guard !Task.isCancelled else { return }
-                do { results.append(.success(try await provider.droppedEntry())) }
+                do { results.append(.success(try await item.entry())) }
                 catch { results.append(.failure(error)) }
             }
             guard !Task.isCancelled, let self, self.model.editor === self, self.acceptsExternalDrop,
@@ -70,26 +72,37 @@ extension SettingsState {
     }
 }
 
-private extension NSItemProvider {
-    @MainActor func droppedEntry() async throws -> Entry {
-        let file = hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
-        guard let raw = await string(for: file ? UTType.fileURL.identifier : UTType.url.identifier) else {
+/// 每种表示仅回调一次。先缓冲已完成的结果，再按拖入顺序消费。
+private struct PendingTarget {
+    private let file: Bool
+    private let address: AsyncStream<String>
+    private let title: AsyncStream<String>?
+    private let suggestedName: String?
+
+    init(_ provider: NSItemProvider) {
+        func load(_ type: String) -> AsyncStream<String> {
+            AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+                    if let data, let text = String(data: data, encoding: .utf8) { continuation.yield(text) }
+                    continuation.finish()
+                }
+            }
+        }
+        file = provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+        address = load(file ? UTType.fileURL.identifier : UTType.url.identifier)
+        title = !file && provider.hasItemConformingToTypeIdentifier("public.url-name") ? load("public.url-name") : nil
+        suggestedName = provider.suggestedName
+    }
+
+    @MainActor func entry() async throws -> Entry {
+        guard let raw = await address.first(where: { _ in true }) else {
             throw TargetError(tr("无法读取拖入的文件或网址。"))
         }
         if file {
             guard let url = URL(string: raw) else { throw TargetError(tr("请选择本地绝对路径。")) }
             return try DroppedTarget.local(url, handlerID: ActionExecutor.handlerID)
         }
-        let title = await string(for: "public.url-name")
-        return try DroppedTarget.website(raw, title: title ?? suggestedName)
-    }
-
-    private func string(for type: String) async -> String? {
-        guard hasItemConformingToTypeIdentifier(type) else { return nil }
-        return await withCheckedContinuation { continuation in
-            loadDataRepresentation(forTypeIdentifier: type) { data, _ in
-                continuation.resume(returning: data.flatMap { String(data: $0, encoding: .utf8) })
-            }
-        }
+        let name = await title?.first(where: { _ in true })
+        return try DroppedTarget.website(raw, title: name ?? suggestedName)
     }
 }

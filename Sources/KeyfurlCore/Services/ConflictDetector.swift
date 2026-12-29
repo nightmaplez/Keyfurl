@@ -58,6 +58,16 @@ public enum ConflictDetector {
         return nil
     }
 
+    /// 保存时 shortcutEntries 已折入祖先状态。草稿需沿拟移入的父组计算相同的有效状态。
+    public static func keepsBinding(_ draft: BindingDraft, in config: Config) -> Bool {
+        var entry = draft.entry
+        if let parent = draft.parent {
+            entry.enabled = entry.enabled && config.path(to: parent).allSatisfy(\.enabled)
+        }
+        return keepsBinding(entry, in: config.activeProfile)
+    }
+
+    /// entry 使用 shortcutEntries 的有效启用态，草稿应传入上面的 BindingDraft 重载。
     public static func keepsBinding(_ entry: Entry, in profile: LauncherProfile?) -> Bool {
         guard let original = profile?.shortcutEntries.first(where: { $0.id == entry.id }) else { return false }
         return original.shortcut == entry.shortcut && (original.enabled || !entry.enabled)

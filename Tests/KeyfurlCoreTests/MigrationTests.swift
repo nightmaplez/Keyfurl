@@ -82,6 +82,42 @@ final class MigrationTests: XCTestCase {
         }
     }
 
+    func testLegacyWebsitePathsEscapeOnlyLiteralBracesAndUpgradeOnce() throws {
+        let raw = "HTTP://EXAMPLE.org:8443/api/{literal}/%7Binput%7D/{/}?q={fixed}#x={selection}"
+        let expected = "HTTP://EXAMPLE.org:8443/api/%7Bliteral%7D/%7Binput%7D/%7B/%7D?q={fixed}#x={selection}"
+        for version in 1...5 {
+            let site = Entry(name: "网站", kind: .website, value: raw, key: "s")
+            let direct = Entry(name: "直达", kind: .website, value: "example.org/api/{literal}",
+                               shortcut: .init(key: "f", modifiers: [.option]))
+            let legacy = Config(schemaVersion: version, menu: [Entry(name: "目录", key: "g", children: [site])], hotkeys: [direct])
+            let data = try JSONEncoder().encode(legacy)
+            try withOriginal(data) { file in
+                let upgraded = try ConfigStore.loadActive(from: file)
+                XCTAssertEqual(upgraded.schemaVersion, 6)
+                XCTAssertEqual(upgraded.menu[0].children[0].value, expected)
+                XCTAssertTrue(upgraded.menu[0].children[0].allQuerySources.isEmpty)
+                XCTAssertEqual(upgraded.hotkeys[0].value, "example.org/api/%7Bliteral%7D")
+                XCTAssertEqual(try ConfigStore.loadActive(from: file), upgraded)
+                XCTAssertEqual(try Data(contentsOf: XCTUnwrap(backups(file).first)), data)
+            }
+        }
+    }
+
+    func testLegacyWorkspaceEscapesStaticBracesButStillRejectsDynamicSources() throws {
+        for version in 3...5 {
+            let url = "//example.org/{literal}/%7binput%7d?lang=zh#{selection}"
+            let workspace = Entry(name: "工作区", kind: .workspace, key: "w", targets: [.init(kind: .website, value: url)])
+            var legacy = Config(schemaVersion: version, menu: [workspace])
+            let upgraded = try ConfigStore.decode(JSONEncoder().encode(legacy))
+            XCTAssertEqual(upgraded.menu[0].targets[0].value, "//example.org/%7Bliteral%7D/%7binput%7d?lang=zh#{selection}")
+            XCTAssertEqual(try ConfigStore.decode(ConfigStore.encoded(upgraded)), upgraded)
+            for source in QuerySource.allCases {
+                legacy.menu[0].targets[0].value = "https://example.org/{literal}/" + source.token
+                XCTAssertThrowsError(try ConfigStore.decode(JSONEncoder().encode(legacy)))
+            }
+        }
+    }
+
     func testEveryLegacyVersionRejectsGroupFieldsAndPathSourcesBeforeMigration() throws {
         for version in 1...5 {
             let site = Entry(name: "网站", kind: .website, value: "example.test/%7Binput%7D#x={clipboard}", key: "w")

@@ -123,7 +123,7 @@ final class SettingsState {
     var keepsOccupiedBinding: Bool {
         if page == .leader { return leader == config.leader && model.systemShortcuts.contains(leader) }
         guard let shortcut = draft.shortcut, model.systemShortcuts.contains(shortcut) else { return false }
-        return ConflictDetector.keepsBinding(draft, in: config.activeProfile)
+        return ConflictDetector.keepsBinding(binding, in: config)
     }
 
     var shortcutWarning: String? {

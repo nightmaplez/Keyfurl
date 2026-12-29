@@ -98,7 +98,7 @@ public enum QuerySource: String, CaseIterable, Sendable {
 
 public enum QueryError: LocalizedError {
     case invalidTemplate, invalidURL, tooLong, missing(QuerySource)
-    case invalidExistingTemplate, multipleAddressSources
+    case invalidExistingTemplate, multipleAddressSources, dotSegment
 
     public var errorDescription: String? {
         switch self {
@@ -106,6 +106,7 @@ public enum QueryError: LocalizedError {
         case .invalidExistingTemplate: tr("当前动态参数无效。请先修正或移除现有参数，再更改网址。")
         case .multipleAddressSources: tr("网址中的查询参数只能使用一种动态来源。如需多种来源，请在「动态参数」中编辑。")
         case .invalidURL: tr("请填写有效的 HTTP 或 HTTPS 网址。")
+        case .dotSegment: tr("动态路径段不能是「.」或「..」，浏览器会改变目标路径。请更换内容。")
         case .tooLong: tr("查询内容过长，请缩短后再试。")
         case .missing(let source): tr("没有可用的\(source.title)内容。")
         }
@@ -116,6 +117,11 @@ public enum QueryError: LocalizedError {
 public struct QueryTemplate: Sendable {
     private enum Part: Sendable {
         case literal(String), source(QuerySource)
+
+        var isSource: Bool {
+            if case .source = self { return true }
+            return false
+        }
     }
     private var parts = [Part]()
     private var path = [[Part]]()
@@ -215,7 +221,8 @@ public struct QueryTemplate: Sendable {
             for (index, segment) in path.enumerated() {
                 if index > 0 { rendered += "/" }
                 let text = try render(segment)
-                rendered += text == "." ? "%2E" : text == ".." ? "%2E%2E" : text
+                if segment.contains(where: \.isSource), Self.isDotSegment(text) { throw QueryError.dotSegment }
+                rendered += text
                 guard rendered.utf8.count <= Self.limit else { throw QueryError.tooLong }
             }
             components.percentEncodedPath = rendered
@@ -229,6 +236,14 @@ public struct QueryTemplate: Sendable {
         else { throw QueryError.invalidURL }
         guard checked.absoluteString.utf8.count <= Self.limit else { throw QueryError.tooLong }
         return checked
+    }
+
+    // 浏览器按 WHATWG 规则折叠点段，包括已转义的点和混合形式。只检查最终编码一次的段。
+    static func isDotSegment(_ encoded: String) -> Bool {
+        switch encoded.lowercased() {
+        case ".", "..", "%2e", ".%2e", "%2e.", "%2e%2e": true
+        default: false
+        }
     }
 
     private static func encode(_ text: String) -> String {

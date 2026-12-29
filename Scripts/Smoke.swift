@@ -3,6 +3,37 @@ import SwiftUI
 import KeyfurlCore
 @testable import Keyfurl
 
+// 同步记录加载请求，由测试控制跨进程回调的完成次序。
+private final class DeferredDropProvider: NSItemProvider, @unchecked Sendable {
+    private let types: Set<String>
+    private var callbacks = [String: @Sendable (Data?, Error?) -> Void]()
+
+    init(_ types: String...) {
+        self.types = Set(types)
+        super.init()
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    override func hasItemConformingToTypeIdentifier(_ typeIdentifier: String) -> Bool {
+        types.contains(typeIdentifier)
+    }
+
+    override func loadDataRepresentation(forTypeIdentifier typeIdentifier: String,
+                                         completionHandler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress {
+        precondition(types.contains(typeIdentifier) && callbacks[typeIdentifier] == nil)
+        callbacks[typeIdentifier] = completionHandler
+        return Progress(totalUnitCount: 1)
+    }
+
+    func finish(_ type: String, _ value: String) {
+        guard let callback = callbacks.removeValue(forKey: type) else {
+            preconditionFailure("onDrop 返回前没有发起所有加载")
+        }
+        callback(Data(value.utf8), nil)
+    }
+}
+
 // 独立测试进程，无需激活主窗口或修改真实配置、辅助功能和登录项。
 @main @MainActor
 enum Smoke {
@@ -14,8 +45,9 @@ enum Smoke {
             Task { @MainActor in
                 do {
                     try await checkOfflineDrafts()
+                    try checkOfflineGroupConflict()
                     try await checkOfflineDelivery()
-                    print("离线拖入草稿、分组直达键、路径模板、置前代次、前台通知延迟、工作区排队、暂停、录制、新动作和合成查询检查通过")
+                    print("离线拖放同步加载与保序、草稿、分组占键、动态点段拦截、置前代次、前台通知延迟、工作区排队、暂停、录制、新动作和合成查询检查通过")
                     exit(0)
                 } catch {
                     print(error)
@@ -82,15 +114,65 @@ enum Smoke {
         precondition(editor.parent == nil && !editor.global && editor.draft.kind == .application && editor.dirty)
         editor.cancelChanges()
         editor.create(.workspace)
-        precondition(editor.receiveDrop([website, document, website], at: .workspace))
+        let first = DeferredDropProvider("public.url", "public.url-name")
+        let second = DeferredDropProvider("public.file-url")
+        let duplicate = DeferredDropProvider("public.file-url")
+        precondition(editor.receiveDrop([first, second, duplicate], at: .workspace))
+        // 不让出主线程就逆序交付。若请求被推迟到 Task，这里拿不到回调。
+        duplicate.finish("public.file-url", file.absoluteString)
+        second.finish("public.file-url", file.absoluteString)
+        first.finish("public.url-name", "文档")
+        first.finish("public.url", "https://example.org/doc")
         await editor.pendingDrop?.value
         precondition(editor.draft.targets.map(\.kind) == [.website, .file] && editor.notice != nil)
+        editor.cancelChanges()
+        let link = DeferredDropProvider("public.url", "public.url-name")
+        precondition(editor.receiveDrop([link], at: .root))
+        link.finish("public.url", "https://example.org/doc")
+        link.finish("public.url-name", "拖入的标题")
+        await editor.pendingDrop?.value
+        precondition(editor.draft.name == "拖入的标题" && editor.parent == nil && !editor.global)
         let unchanged = try Data(contentsOf: location)
         precondition(unchanged == original && model.config == config && model.shortcutRegistrations.isEmpty && NSApp == nil)
     }
 
+    static func checkOfflineGroupConflict() throws {
+        let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let location = folder.appendingPathComponent("config.json")
+        let key = Shortcut(key: "g", modifiers: [.option])
+        let child = Entry(name: "子组", key: "c", shortcut: key)
+        let parent = Entry(name: "父组", enabled: false, key: "p", children: [child])
+        let other = Entry(name: "启用", key: "e")
+        try ConfigStore.save(Config(menu: [parent, other]), to: location)
+        let model = AppModel(location: location, readSystemShortcuts: { [key] })
+        defer { model.shutDown() }
+        model.togglePause()
+        let editor = SettingsState(model: model)
+        editor.select(child)
+        editor.draft.name = "改名"
+        precondition(editor.keepsOccupiedBinding && editor.bindingIssue == nil && editor.canSave)
+        editor.save()
+        let saved = try ConfigStore.load(from: location)
+        precondition(!editor.dirty && saved.path(to: child.id).last?.name == "改名")
+        editor.parent = other.id
+        precondition(!editor.keepsOccupiedBinding && editor.bindingIssue != nil && !editor.canSave)
+        editor.cancelChanges()
+        editor.toggle(saved.menu[0])
+        precondition(model.errorMessage != nil && model.config == saved && model.shortcutRegistrations.isEmpty && NSApp == nil)
+    }
+
     // 在创建 NSApplication 前核对合成网站交付时实际排队的 ActionContext 和打开选项。
     static func checkOfflineDelivery() async throws {
+        let dot = Entry(kind: .website, value: "https://example.org/safe/%2e{clipboard}/leaf")
+        var blocked = WebsiteAction()
+        blocked.readClipboard = { "." }
+        blocked.prepare = { _, _ in preconditionFailure("动态点段不应交给浏览器") }
+        do {
+            try await ActionExecutor.run(dot, website: blocked)
+            preconditionFailure("动态点段必须报错")
+        } catch QueryError.dotSegment {}
+
         precondition(ActionContext().fileOptions(finderFolder: true).activates)
         let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
