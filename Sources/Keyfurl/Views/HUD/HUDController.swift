@@ -58,18 +58,26 @@ final class HUDController {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(duration: 0.17, bounce: 0.10)
     }
 
-    func open(_ config: Config, execute: @escaping (Entry) -> Void) {
-        if isOpen { dismiss(); return }
-        let state = HUDState()
+    func open(_ config: Config, initialPath: [Entry] = [], execute: @escaping (Entry) -> Void) {
+        if isOpen && initialPath.isEmpty { dismiss(); return }
+        let reuse = !initialPath.isEmpty && state?.palette != nil
+        if isOpen && !reuse { dismiss() }
+        let state = self.state ?? HUDState()
+        state.feedback = false
+        state.palette = nil
         state.profileBadge = config.profileBadge
         state.leader = config.leader
-        state.router = LeaderRouter(config: config)
+        state.router = LeaderRouter(config: config, initialPath: initialPath)
         state.chooseProfile = { [weak self, weak state] id in
             guard let self, let state, self.state === state else { return }
             var router = state.router
             if case .switchProfile(let target) = router.chooseProfile(id) { self.confirmProfile(target) }
         }
-        present(state, execute: execute)
+        if reuse {
+            // 同一次会话原地切到分组，保留面板、键盘与鼠标监听。
+            action = execute
+            resize()
+        } else { present(state, execute: execute) }
     }
 
     func openPalette(_ group: ShortcutGroup, profileBadge: String? = nil, execute: @escaping (Entry) -> Void) {
@@ -197,6 +205,7 @@ final class HUDController {
     }
 
     private func execute(_ item: Entry) {
+        if item.kind == .group { action?(item); return }
         closeAndDeliver { [action] in action?(item) }
     }
 

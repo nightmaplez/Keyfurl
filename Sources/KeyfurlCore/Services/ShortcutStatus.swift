@@ -34,7 +34,7 @@ public struct ShortcutStatus: Equatable, Sendable {
     /// 改名、改键或移进菜单后仍定位同一动作，不跟随场景切换。
     public func entry(in config: Config) -> Entry? {
         guard config.activeProfileID == profileID,
-              let entry = config.path(to: entryID).last, entry.kind != .group else { return nil }
+              let entry = config.path(to: entryID).last else { return nil }
         return entry
     }
 }
@@ -59,7 +59,7 @@ public extension Config {
             let state = groupState(group)
             for entry in group.entries { matched[entry.id] = state }
         }
-        return hotkeys.compactMap { entry in
+        return shortcutEntries.compactMap { entry in
             guard let shortcut = entry.shortcut else { return nil }
             let state: ShortcutStatus.State
             if !entry.enabled { state = .disabled }

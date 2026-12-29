@@ -36,8 +36,14 @@ public struct WorkspaceTarget: Identifiable, Codable, Equatable, Sendable {
         self.privateBrowsing = privateBrowsing
     }
 
+    var hasPlaceholder: Bool {
+        guard kind == .website else { return false }
+        let address = value.unicodeScalars.prefix { $0 != "#" }
+        return QuerySource.allCases.contains { address.contains($0.token.unicodeScalars) }
+    }
+
     public var title: String {
-        if kind == .website { return URLNormalizer.normalize(value)?.host ?? tr("网站") }
+        if kind == .website { return URLNormalizer.fixedHost(value) ?? tr("网站") }
         let component = (value as NSString).lastPathComponent
         return kind == .application ? (component as NSString).deletingPathExtension : component
     }
@@ -181,7 +187,7 @@ public extension Entry {
             target.browserProfile = browserProfile
             target.privateBrowsing = privateBrowsing
         }
-        return target
+        return target.hasPlaceholder ? nil : target
     }
 
     /// 每次添加都创建独立目标，只复制打开目标所需的字段。
@@ -203,6 +209,32 @@ public extension Entry {
         }
         targets = copy.targets
         return true
+    }
+
+    /// 拖入目标已在入口核验真实路径；按拖入次序保留可用项，单项失败不影响其余项。
+    mutating func appendDroppedTargets(_ results: [Result<Entry, Error>]) -> String? {
+        guard kind == .workspace else { return nil }
+        let start = targets.count
+        var duplicates = 0, excess = 0, invalid = 0
+        var reason: String?
+        var occupied = Set(targets.map(\.destination))
+        for result in results {
+            do {
+                let entry = try result.get()
+                guard var target = entry.workspaceTarget else {
+                    throw TargetError(tr("工作区网址不能包含动态占位符。"))
+                }
+                guard occupied.insert(target.destination).inserted else { duplicates += 1; continue }
+                guard targets.count < WorkspaceTarget.limit else { excess += 1; continue }
+                target.id = UUID()
+                targets.append(target)
+            } catch {
+                invalid += 1
+                if reason == nil { reason = error.localizedDescription }
+            }
+        }
+        guard invalid + duplicates + excess > 0 else { return nil }
+        return tr("已添加 \(targets.count - start) 项，跳过无效 \(invalid) 项、重复 \(duplicates) 项、超限 \(excess) 项。") + (reason ?? "")
     }
 
     /// 只移动当前工作区内已有的目标，外部拖放的数据不能增加新路径。

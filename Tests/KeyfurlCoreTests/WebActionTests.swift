@@ -72,7 +72,7 @@ final class WebActionTests: XCTestCase {
         for address in ["new.example/find?lang=zh&mode=all", "new.example/?literal=%7Binput%7D",
                         "new.example/?literal=%7binpt%7d", "new.example/#/find?q={clipboard}",
                         "new.example/?fixed=1#?q={input}", "new.example/?fixed=1#fragment?term={inpt}",
-                        "new.example/path/{literal}?fixed=1#fragment}"] {
+                        "new.example/path/%7Bliteral%7D?fixed=1#fragment}"] {
             XCTAssertNil(try draft.updateWebsiteAddress(address))
             XCTAssertEqual(draft.value, address)
             XCTAssertEqual(draft.query, "q={selection}")
@@ -93,7 +93,7 @@ final class WebActionTests: XCTestCase {
         let original = Entry(kind: .website, value: "old.example/search#old", query: "q={clipboard}")
         var draft = original
         for address in ["https://new.example/find?q={input}&debug", "new.example/?{selection}=word",
-                        "new.example/?q={clipboard}&bad={unknown}#title", "new.example/{input}?debug",
+                        "new.example/?q={clipboard}&bad={unknown}#title", "new.example/{inpt}?debug",
                         "https:///find?q={input}"] {
             XCTAssertThrowsError(try draft.updateWebsiteAddress(address), address)
             XCTAssertEqual(draft, original, address)

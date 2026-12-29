@@ -158,7 +158,6 @@ final class AppModel {
             recovery = nil
             cancelPendingFocus()
             hud.dismiss()
-            editor?.cancelDrag()
             activeFile = saved
             refresh = true
             if source != .cloud { cloud.localDidChange() }
@@ -233,6 +232,7 @@ final class AppModel {
     }
 
     private func resetRegistrations() {
+        editor?.cancelDrag()
         peek.interrupt()
         hud.dismiss()
         ActionExecutor.cycler.reset()
@@ -250,7 +250,7 @@ final class AppModel {
         guard updateFrontmost((bundleID, pid)) else { return }
         // 离开系统设置时更新草稿提示和现有注册，避免每次切换应用都遍历系统快捷键。
         let shortcutsChanged = leavingSystemSettings && updateSystemShortcuts()
-        if shortcutsChanged || !config.doNotDisturb.isEmpty || config.hotkeys.contains(where: { $0.scope.mode != .global }) {
+        if shortcutsChanged || !config.doNotDisturb.isEmpty || config.shortcutEntries.contains(where: { $0.scope.mode != .global }) {
             updateRegistrations()
         } else if gestureUnavailable { updateModifier() }
     }
@@ -273,7 +273,7 @@ final class AppModel {
         if previous != application { observedForeground.generation &+= 1 }
         // 只有已启用的受限动作进出候选集才会改变同键解析。切回时也保留最后一次变更。
         if previous.bundleID != application.bundleID {
-            for entry in config.hotkeys where entry.enabled && entry.scope.mode != .global {
+            for entry in config.shortcutEntries where entry.enabled && entry.scope.mode != .global {
                 if let key = entry.shortcut,
                    entry.scope.matches(previous.bundleID) != entry.scope.matches(application.bundleID) {
                     lastCandidateChange[key] = observedForeground.generation
@@ -296,7 +296,7 @@ final class AppModel {
         if entry.kind == .workspace { return true }
         guard !quiet else { return false }
         // 普通动作确认后允许正常切换应用，动态查询还需核对整组候选。
-        if let group, entry.query != nil {
+        if let group, !entry.allQuerySources.isEmpty {
             return (lastCandidateChange[group.shortcut] ?? 0) <= source.generation
                 && config.matchesShortcutGroup(group, in: live.application.bundleID)
         }
@@ -367,7 +367,14 @@ final class AppModel {
     private func dispatch(_ entry: Entry, group: ShortcutGroup?, source: Foreground, folderGeneration: Int,
                           allowInput: Bool = true) {
         guard entry.scope.matches(registeredFrontmost.bundleID) else { return }
-        if let group, entry.applicationMode == .quickPeek, engine.isHeld(group.shortcut) {
+        if entry.kind == .group {
+            guard let group, ready, config.matchesShortcutGroup(group, in: currentForeground().application.bundleID) else {
+                hud.dismiss()
+                return
+            }
+            permissions.refresh()
+            hud.open(config, initialPath: config.path(to: entry.id), execute: panelAction(source: source))
+        } else if let group, entry.applicationMode == .quickPeek, engine.isHeld(group.shortcut) {
             hud.dismiss()
             peek.press(entry)
         } else {
@@ -399,7 +406,7 @@ final class AppModel {
                          folderGeneration: Int, allowInput: Bool = true) {
         guard !events.isSuspended else { return }
         var website = self.website
-        let selection = entry.query?.contains(QuerySource.selection.token) == true ? (source ?? currentForeground()) : nil
+        let selection = entry.allQuerySources.contains(.selection) ? (source ?? currentForeground()) : nil
         let trigger = entry.kind == .workspace ? nil : source
         if let trigger, selection != nil, !trigger.selectionAuthorized { return }
         let boundSource = selection ?? (entry.scope.mode == .global ? nil : trigger)
@@ -446,7 +453,7 @@ final class AppModel {
                 guard let self else { return }
                 // 手输请求另行计数。同一前台连续触发时，选区查询仍可读取，只禁用旧手输回退。
                 let canPrompt = allowInput && self.actionGeneration.input == actionGeneration.input
-                if !canPrompt, entry.query?.contains(QuerySource.input.token) == true { return }
+                if !canPrompt, entry.allQuerySources.contains(.input) { return }
                 await action(canPrompt ? self.input : nil)
             }
         }
@@ -470,6 +477,7 @@ final class AppModel {
     }
 
     func shutDown() {
+        editor?.cancelDrag()
         cancelActions()
         cloud.stop()
         events.stop()

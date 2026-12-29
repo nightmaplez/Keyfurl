@@ -2,6 +2,27 @@ import Foundation
 
 public enum URLNormalizer {
     public static func normalize(_ raw: String) -> URL? {
+        address(raw)?.url
+    }
+
+    /// 只规范化固定部分。把路径模板交给 URL.absoluteString 会将花括号变成静态转义。
+    public static func websiteValue(_ raw: String) -> String? {
+        guard let (url, path) = address(raw) else { return nil }
+        guard path.contains("{"), var origin = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        let suffix = (origin.percentEncodedQuery.map { "?" + $0 } ?? "")
+            + (origin.percentEncodedFragment.map { "#" + $0 } ?? "")
+        origin.path = ""
+        origin.query = nil
+        origin.fragment = nil
+        return origin.string.map { $0 + path + suffix }
+    }
+
+    static func fixedHost(_ raw: String) -> String? { address(raw)?.url.host() }
+
+    /// 在 Foundation 编码花括号前保留原始路径。已编码的 %7B 和片段永远不是模板。
+    static func address(_ raw: String) -> (url: URL, path: String)? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !text.contains("\\"), text.rangeOfCharacter(from: .controlCharacters) == nil else {
             return nil
@@ -11,9 +32,10 @@ public enum URLNormalizer {
         let prefix = text.prefix(8).lowercased()
         let hasScheme = prefix.hasPrefix("https://") || prefix.hasPrefix("http://")
         let full = hasScheme ? text : (text.hasPrefix("//") ? "https:" : "https://") + text
-        let authority = full.dropFirst(full.prefix(8).lowercased() == "https://" ? 8 : 7)
-            .prefix(while: { !"/?#".contains($0) })
-        guard !authority.isEmpty, !authority.hasSuffix(":"), !authority.contains("@"),
+        let remainder = full.unicodeScalars.dropFirst(full.prefix(8).lowercased() == "https://" ? 8 : 7)
+        let authority = remainder.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        guard !authority.isEmpty, authority.last != ":", !authority.contains("@"),
+              !authority.contains("{"), !authority.contains("}"),
               var parts = URLComponents(string: full),
               let scheme = parts.scheme?.lowercased(), ["http", "https"].contains(scheme),
               parts.user == nil, parts.password == nil,
@@ -25,7 +47,9 @@ public enum URLNormalizer {
         }
         parts.scheme = scheme
         parts.encodedHost = host
-        return parts.url
+        guard let url = parts.url else { return nil }
+        let path = remainder[authority.endIndex...].prefix { $0 != "?" && $0 != "#" }
+        return (url, String(path))
     }
 
     private static func validHost(_ host: String, explicitScheme: Bool) -> Bool {

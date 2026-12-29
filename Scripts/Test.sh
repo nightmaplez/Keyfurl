@@ -79,7 +79,13 @@ if [[ ! -s "$work/expected" ]] || ! diff -u "$work/expected" "$work/registered";
     exit 1
 fi
 
+# Swift Build 合并核心对象，旧版 SwiftPM 按源文件输出对象。
+objects=("$bin"/KeyfurlCore.build/*.swift.o)
+if [[ -f "$bin/KeyfurlCore.o" ]]; then
+    objects=("$bin/KeyfurlCore.o")
+    export PACKAGE_RESOURCE_BUNDLE_PATH="$bin"
+fi
 swiftc -swift-version 5 -target "$target" -module-name KeyfurlCoreTests \
     -I "$modules" -L "$modules" -lXCTest -I "$bin/Modules" -I "$bin" \
-    "$bin"/KeyfurlCore.build/*.swift.o "${tests[@]}" "$work/main.swift" -o "$work/tests"
+    "${objects[@]}" "${tests[@]}" "$work/main.swift" -o "$work/tests"
 "$work/tests"

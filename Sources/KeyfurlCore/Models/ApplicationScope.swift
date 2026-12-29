@@ -63,6 +63,8 @@ public struct ApplicationScope: Codable, Equatable, Sendable {
 }
 
 public extension Config {
+    var shortcutEntries: [Entry] { activeProfile?.shortcutEntries ?? [] }
+
     func isQuiet(in bundleID: String?) -> Bool {
         guard let bundleID else { return false }
         return doNotDisturb.contains { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
@@ -70,13 +72,13 @@ public extension Config {
 
     func shortcutGroups(in bundleID: String?) -> [ShortcutGroup] {
         guard !isQuiet(in: bundleID) else { return [] }
-        return ConflictPaletteRouter.groups(in: hotkeys.filter { $0.scope.matches(bundleID) })
+        return ConflictPaletteRouter.groups(in: shortcutEntries.filter { $0.scope.matches(bundleID) })
     }
 
     /// 只重算触发的组合键。作用域变化可能增减同键候选，不能沿用旧的直达或选择顺序。
     func matchesShortcutGroup(_ group: ShortcutGroup, in bundleID: String?) -> Bool {
         guard !isQuiet(in: bundleID) else { return false }
-        let candidates = hotkeys.filter { $0.shortcut == group.shortcut && $0.scope.matches(bundleID) }
+        let candidates = shortcutEntries.filter { $0.shortcut == group.shortcut && $0.scope.matches(bundleID) }
         return ConflictPaletteRouter.groups(in: candidates).first == group
     }
 }

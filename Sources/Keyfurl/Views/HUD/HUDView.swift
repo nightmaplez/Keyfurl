@@ -44,7 +44,7 @@ struct HUDView: View {
                     searchField.frame(maxWidth: .infinity)
                 } else if state.palette != nil {
                     Image(symbol: "square.stack", size: 16)
-                    Text(tr("选择动作")).font(.system(size: 15, weight: .semibold)).fixedSize()
+                    Text(tr("选择项目")).font(.system(size: 15, weight: .semibold)).fixedSize()
                 } else if choosingProfile {
                     Image(symbol: "square.stack.3d.up", size: 16)
                     Text(tr("切换场景")).font(.system(size: 15, weight: .semibold)).fixedSize()

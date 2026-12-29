@@ -13,8 +13,9 @@ enum Smoke {
         if CommandLine.arguments.dropFirst().first == "--offline" {
             Task { @MainActor in
                 do {
+                    try await checkOfflineDrafts()
                     try await checkOfflineDelivery()
-                    print("离线置前代次、前台通知延迟、工作区排队、暂停、录制、新动作和合成查询检查通过")
+                    print("离线拖入草稿、分组直达键、路径模板、置前代次、前台通知延迟、工作区排队、暂停、录制、新动作和合成查询检查通过")
                     exit(0)
                 } catch {
                     print(error)
@@ -39,20 +40,68 @@ enum Smoke {
         app.run()
     }
 
-    // 在创建 NSApplication 前运行。只用合成的网站交付取得实际排队的 ActionContext，
-    // 核对交给系统的实际打开选项，避免查询默认处理程序、访问访达或注册全局热键。
+    // 使用临时配置和合成的拖入数据，确保草稿不会触发写盘或热键注册。
+    static func checkOfflineDrafts() async throws {
+        let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let location = folder.appendingPathComponent("config.json")
+        let group = Entry(name: "分组", key: "f", shortcut: .init(key: "g", modifiers: [.option]))
+        let config = Config(menu: [group])
+        try ConfigStore.save(config, to: location)
+        let original = try Data(contentsOf: location)
+        let model = AppModel(location: location)
+        defer { model.shutDown() }
+        let editor = SettingsState(model: model)
+        precondition(editor.draft == group && !editor.global)
+        precondition(editor.canPreviewShortcut && editor.acceptsExternalDrop)
+        let website = NSItemProvider(object: URL(string: "https://example.org/doc")! as NSURL)
+        website.suggestedName = "文档"
+        precondition(!editor.receiveDrop([website, website], at: .root))
+        precondition(!editor.dirty && editor.notice != nil)
+        editor.editingProfile = true
+        precondition(!editor.receiveDrop([website], at: .root))
+        editor.editingProfile = false
+        precondition(editor.receiveDrop([website], at: .root))
+        let stale = editor.pendingDrop
+        editor.cancelDrag()
+        await stale?.value
+        precondition(!editor.dirty)
+        precondition(editor.receiveDrop([website], at: .group(group.id)))
+        await editor.pendingDrop?.value
+        precondition(editor.isNew && !editor.global && editor.parent == group.id && editor.draft.name == "文档")
+        precondition(editor.draft.key == nil && !editor.canSave)
+        editor.cancelChanges()
+        let file = folder.appending(path: "notes.txt")
+        try Data().write(to: file)
+        let document = NSItemProvider(object: file as NSURL)
+        precondition(editor.receiveDrop([document], at: .direct))
+        await editor.pendingDrop?.value
+        precondition(editor.global && editor.draft.kind == .file && editor.draft.shortcut == nil)
+        editor.cancelChanges()
+        editor.addCurrentApplication(URL(filePath: "/System/Applications/Calculator.app"))
+        precondition(editor.parent == nil && !editor.global && editor.draft.kind == .application && editor.dirty)
+        editor.cancelChanges()
+        editor.create(.workspace)
+        precondition(editor.receiveDrop([website, document, website], at: .workspace))
+        await editor.pendingDrop?.value
+        precondition(editor.draft.targets.map(\.kind) == [.website, .file] && editor.notice != nil)
+        let unchanged = try Data(contentsOf: location)
+        precondition(unchanged == original && model.config == config && model.shortcutRegistrations.isEmpty && NSApp == nil)
+    }
+
+    // 在创建 NSApplication 前核对合成网站交付时实际排队的 ActionContext 和打开选项。
     static func checkOfflineDelivery() async throws {
         precondition(ActionContext().fileOptions(finderFolder: true).activates)
         let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let location = folder.appendingPathComponent("config.json")
-        let direct = Entry(name: "查询", kind: .website, value: "https://old.test/",
-                           shortcut: .init(key: "a", modifiers: [.option, .control]), query: "q={selection}&c={clipboard}")
+        let direct = Entry(name: "查询", kind: .website, value: "https://old.test/{selection}/{clipboard}",
+                           shortcut: .init(key: "a", modifiers: [.option, .control]), query: "c={clipboard}")
         let workspace = Entry(name: "工作区", kind: .workspace, shortcut: .init(key: "b", modifiers: [.option, .control]),
                               targets: [.init(kind: .website, value: "https://first.test/"),
                                         .init(kind: .website, value: "https://old.test/")])
         let next = Entry(name: "新动作", kind: .website, value: "https://new.test/")
-        let plain = Entry(name: "全局静态", kind: .website, value: direct.value,
+        let plain = Entry(name: "全局静态", kind: .website, value: "https://old.test/",
                           shortcut: .init(key: "c", modifiers: [.option, .control]))
         let config = Config(hotkeys: [direct, workspace, plain])
         try ConfigStore.save(config, to: location)
@@ -78,6 +127,7 @@ enum Smoke {
                 website.prepare = { _, context in
                     { url in
                         guard let host = url.host else { preconditionFailure("缺少测试主机") }
+                        if query && host == "old.test" { precondition(url.path == "/selected/copied" && url.query == "c=copied") }
                         delivered.append(host)
                         if host == "first.test" { interrupt(); return }
                         try context.check()

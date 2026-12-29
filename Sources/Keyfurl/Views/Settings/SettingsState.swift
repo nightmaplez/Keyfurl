@@ -44,10 +44,13 @@ final class SettingsState {
     private(set) var sidebarReveal: SidebarReveal?
     var isFiltering: Bool { bindingFilter != nil || !search.isEmpty }
     var canMoveEntries: Bool { !isFiltering && !dirty && !model.recording && !editingProfile && iconRequest == nil }
+    @ObservationIgnored var pendingDrop: Task<Void, Never>?
     @ObservationIgnored private var drag: (ticket: UUID, id: UUID, direct: Bool)?
 
     var expanded = Set<UUID>()
     var recordingIssue: String?
+    var notice: String?
+    var acceptsExternalDrop: Bool { !model.recording && iconRequest == nil && !editingProfile }
     private var newEntry: Entry?
     var isNew: Bool { newEntry != nil }
     var editingProfile = false
@@ -119,7 +122,7 @@ final class SettingsState {
 
     var keepsOccupiedBinding: Bool {
         if page == .leader { return leader == config.leader && model.systemShortcuts.contains(leader) }
-        guard global, let shortcut = draft.shortcut, model.systemShortcuts.contains(shortcut) else { return false }
+        guard let shortcut = draft.shortcut, model.systemShortcuts.contains(shortcut) else { return false }
         return ConflictDetector.keepsBinding(draft, in: config.activeProfile)
     }
 
@@ -130,7 +133,7 @@ final class SettingsState {
     }
 
     var canPreviewShortcut: Bool {
-        page == .entry && global && draft.shortcut != nil && bindingIssue == nil && draft.scope.isValid
+        page == .entry && draft.shortcut != nil && bindingIssue == nil && draft.scope.isValid
     }
 
     var sharingHint: String? {
@@ -178,6 +181,7 @@ final class SettingsState {
     }
 
     func select(_ item: Entry) {
+        notice = nil
         newEntry = nil
         let path = config.path(to: item.id).dropLast()
         expanded.formUnion(path.map(\.id))
@@ -208,6 +212,7 @@ final class SettingsState {
     }
 
     private func resetDraft(for destination: Page) {
+        notice = nil
         newEntry = nil
         binding = BindingDraft(Entry())
         conversionWarning = nil
@@ -224,8 +229,23 @@ final class SettingsState {
         beginDraft(config.copyDraft(of: source, parent: parent))
     }
 
-    private func beginDraft(_ draft: BindingDraft) {
+    func beginDraft(_ draft: BindingDraft) {
         guard allowLeaving() else { return }
+        installDraft(draft)
+    }
+
+    func addCurrentApplication(_ url: URL) {
+        guard !model.recording, allowLeaving(), model.editor === self else { return }
+        do {
+            let entry = try DroppedTarget.local(url, handlerID: ActionExecutor.handlerID)
+            guard entry.kind == .application else { throw TargetError(tr("请选择 .app 应用。")) }
+            editingProfile = false
+            installDraft(BindingDraft(entry))
+        } catch { notice = error.localizedDescription }
+    }
+
+    private func installDraft(_ draft: BindingDraft) {
+        notice = nil
         binding = draft
         newEntry = draft.entry
         draftRevision &+= 1
@@ -258,8 +278,8 @@ final class SettingsState {
         let iconChanged = item.customIcon != saved?.customIcon || item.emoji != saved?.emoji
         let original = newEntry ?? (binding.isConverting || swap != nil || iconChanged ? saved : nil)
         if item.name != original?.name { item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines) }
-        if item.kind == .website, item.value != original?.value, let url = URLNormalizer.normalize(item.value) {
-            item.value = url.absoluteString
+        if item.kind == .website, item.value != original?.value, let value = URLNormalizer.websiteValue(item.value) {
+            item.value = value
         }
         for index in item.targets.indices where item.targets[index].kind == .website {
             let target = item.targets[index]
@@ -297,7 +317,7 @@ final class SettingsState {
         updated.enabled.toggle()
         var next = config
         do {
-            try next.upsert(updated, parent: config.path(to: entry.id).dropLast().last?.id, global: entry.shortcut != nil)
+            try next.upsert(updated, parent: config.path(to: entry.id).dropLast().last?.id, global: entry.isDirectAction)
             if model.commit(next), page == .entry, let selected = next.path(to: draft.id).last { select(selected) }
         } catch { model.errorMessage = error.localizedDescription }
     }
@@ -307,14 +327,18 @@ final class SettingsState {
         drag = nil
         guard canMoveEntries, config.path(to: item.id).last == item else { return nil }
         let ticket = UUID()
-        drag = (ticket, item.id, item.shortcut != nil)
+        drag = (ticket, item.id, item.isDirectAction)
         return ticket
     }
 
-    func cancelDrag() { drag = nil }
+    func cancelDrag() {
+        drag = nil
+        pendingDrop?.cancel()
+        pendingDrop = nil
+    }
 
     func acceptsDrag(over target: Entry?) -> Bool {
-        guard let drag, drag.direct == (target?.shortcut != nil), canMoveEntries else { return false }
+        guard let drag, drag.direct == (target?.isDirectAction == true), canMoveEntries else { return false }
         guard let target else { return true }
         return !config.path(to: target.id).contains(where: { $0.id == drag.id })
     }

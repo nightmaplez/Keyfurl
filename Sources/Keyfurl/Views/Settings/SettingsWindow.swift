@@ -21,6 +21,9 @@ struct SettingsRoot: View {
                             else { Glass(material: .sidebar) }
                         }
                     VStack(spacing: 0) {
+                        if let message = editor.notice {
+                            notice(message, action: tr("知道了")) { editor.notice = nil }
+                        }
                         if model.paused {
                             notice(tr("所有快捷键已暂停"), action: tr("恢复"), handler: model.togglePause)
                         } else if model.quiet {
@@ -95,6 +98,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         editor?.updates.isPresented = true
     }
 
+    func addCurrentApplication(_ url: URL) {
+        present()
+        model.needsWelcome = false
+        editor?.addCurrentApplication(url)
+    }
+
     func reveal(_ status: ShortcutStatus) {
         guard status.entry(in: model.config) != nil else { return }
         present()
@@ -142,6 +151,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         editor?.updates.isPresented = false
+        editor?.cancelDrag()
         model.setRecording(false)
         model.needsWelcome = false
         editor = nil

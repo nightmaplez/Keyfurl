@@ -15,6 +15,20 @@ public struct LauncherProfile: Codable, Identifiable, Equatable, Sendable {
         self.hotkeys = hotkeys
     }
 
+    /// 直达动作在前，随后按菜单顺序展开分组。停用祖先只影响投影，不改原条目。
+    var shortcutEntries: [Entry] {
+        var result = hotkeys
+        func collect(_ entries: [Entry], enabled: Bool) {
+            for var group in entries where group.kind == .group {
+                group.enabled = enabled && group.enabled
+                if group.shortcut != nil { result.append(group) }
+                collect(group.children, enabled: group.enabled)
+            }
+        }
+        collect(menu, enabled: true)
+        return result
+    }
+
     fileprivate func copied(name: String) -> LauncherProfile {
         LauncherProfile(name: name, menu: menu.map(duplicate), hotkeys: hotkeys.map(duplicate))
     }
@@ -23,6 +37,10 @@ public struct LauncherProfile: Codable, Identifiable, Equatable, Sendable {
 private func duplicate(_ entry: Entry) -> Entry {
     var copy = entry
     copy.id = UUID()
+    if copy.kind == .group {
+        copy.shortcut = nil
+        copy.scope = .global
+    }
     copy.children = entry.children.map(duplicate)
     for index in copy.targets.indices { copy.targets[index].id = UUID() }
     return copy
@@ -54,7 +72,7 @@ public extension Config {
         copy.key = nil
         copy.shortcut = nil
         let destination = parent ?? path(to: source.id).dropLast().last?.id
-        return BindingDraft(copy, parent: destination, global: source.shortcut != nil)
+        return BindingDraft(copy, parent: destination, global: source.isDirectAction)
     }
 
     func checkProfileName(_ name: String, excluding id: UUID? = nil) throws {

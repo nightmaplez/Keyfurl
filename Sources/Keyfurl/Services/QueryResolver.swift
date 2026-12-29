@@ -44,9 +44,8 @@ struct WebsiteAction {
 enum QueryResolver {
     /// 只在动作触发时获取显式请求的内容。在显示输入框前一次性读取，避免选区发生变化。
     static func resolve(_ entry: Entry, input: QueryInputController?, website: WebsiteAction = .init()) async throws -> URL {
-        guard let base = URLNormalizer.normalize(entry.value) else { throw QueryError.invalidURL }
-        guard let query = entry.query else { return base }
-        let template = try QueryTemplate(query)
+        let (base, template) = try QueryTemplate.website(entry)
+        guard !template.sources.isEmpty else { return base }
         func request(host: String, fallback: Bool = false) async throws -> String {
             // AX 或剪贴板跨进程读取期间可能失焦，不能在新应用上弹出旧输入框。
             try website.context.check()
@@ -80,7 +79,7 @@ enum QueryResolver {
         if template.sources.contains(.input) {
             values[.input] = try await request(host: base.host ?? "")
         }
-        return try template.resolve(base: entry.value, values: values)
+        return try template.resolve(base: base, values: values)
     }
 
     fileprivate static func selectedText(in pid: pid_t?) -> String? {

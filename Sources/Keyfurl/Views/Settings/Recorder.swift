@@ -4,10 +4,11 @@ import SwiftUI
 
 struct Recorder: View {
     @Bindable var editor: SettingsState
-    private var combination: Bool { editor.page == .leader || editor.global }
+    var groupShortcut = false
+    private var combination: Bool { editor.page == .leader || editor.global || groupShortcut }
     private var symbols: [String] {
         if editor.page == .leader { return editor.leader.symbols }
-        if let shortcut = editor.draft.shortcut { return shortcut.symbols }
+        if combination { return editor.draft.shortcut?.symbols ?? [] }
         if let key = editor.draft.key { return [KeyMap.label(for: key)] }
         return []
     }

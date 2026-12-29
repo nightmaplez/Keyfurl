@@ -15,7 +15,7 @@ public struct ConflictPaletteRouter: Sendable {
     public static func groups(in hotkeys: [Entry]) -> [ShortcutGroup] {
         var result = [ShortcutGroup]()
         var index = [Shortcut: Int]()
-        for entry in hotkeys where entry.enabled && entry.kind != .group {
+        for entry in hotkeys where entry.enabled {
             guard let shortcut = entry.shortcut else { continue }
             if let position = index[shortcut] {
                 result[position].entries.append(entry)
@@ -28,7 +28,7 @@ public struct ConflictPaletteRouter: Sendable {
     }
 
     public init(entries: [Entry]) {
-        self.entries = entries.filter { $0.enabled && $0.kind != .group }
+        self.entries = entries.filter(\.enabled)
     }
 
     public var page: Int { selection / Self.pageSize }

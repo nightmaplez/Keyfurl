@@ -49,7 +49,7 @@
 "无法区分当前桌面的窗口，已跳过轮换。" = "Couldn’t distinguish the windows on this desktop. Window cycling was skipped.";
 
 /* 引导菜单和临时输入 */
-"选择动作" = "Choose an Action";
+"选择项目" = "Choose an Item";
 "切换场景" = "Switch Profile";
 "返回上一级" = "Go back";
 "搜索菜单动作（/）" = "Search menu actions (/)";
@@ -87,7 +87,8 @@
 /* 菜单栏 */
 "Keyfurl · 已暂停" = "Keyfurl · Paused";
 "Keyfurl · 免打扰" = "Keyfurl · Do Not Disturb";
-"在设置中定位此动作" = "Show this action in Settings";
+"在设置中定位此项目" = "Show this item in Settings";
+"添加当前应用（%@）…" = "Add Current App (%@)…";
 "展开引导菜单" = "Open Launcher Menu";
 "当前应用免打扰" = "Do Not Disturb in This App";
 "恢复快捷键" = "Resume Shortcuts";
@@ -254,8 +255,8 @@
 "这也会移除分组内的所有快捷键。" = "This also removes all shortcuts in the group.";
 "原始应用和文件会保留。" = "The original app and files will be kept.";
 "恢复表情" = "Restore Emoji";
-"拖动直达快捷键可调整顺序" = "Drag direct shortcuts to reorder them";
-"拖到这里可移回菜单最外层" = "Drop here to move to the top level";
+"拖入目标创建直达草稿，拖动已有快捷键调整顺序" = "Drop a target to create a direct shortcut draft or drag shortcuts to reorder them";
+"拖入目标创建根层草稿，拖动菜单项可移回最外层" = "Drop a target to create a draft or move a menu item to the top level";
 "选择" = "Choose";
 "全部场景、引导键和免打扰名单将被替换。需要保留时，请先导出配置。" = "This replaces every profile, the leader key, and the Do Not Disturb list. Export your configuration first to keep a copy.";
 "%@？" = "%@?";
@@ -319,7 +320,7 @@
 "（当前动作）" = " (this action)";
 "仅按配置规则预演，不代表系统热键注册一定成功。" = "This preview checks your rules. System shortcut registration may still fail.";
 "未命名动作" = "Untitled action";
-"当前动作已停用。" = "This action is disabled.";
+"当前项目或上级分组已停用。" = "This item or one of its parent groups is disabled.";
 "前台应用不在当前动作的包含名单中。" = "The frontmost app isn’t on the inclusion list.";
 "前台应用在当前动作的排除名单中。" = "The frontmost app is excluded.";
 "免打扰应用" = "Do Not Disturb";
@@ -358,7 +359,7 @@
 "网页" = "Website";
 "文件或文件夹" = "File or Folder";
 "添加目标" = "Add target";
-"添加应用、网页或文件，按列表顺序依次打开。" = "Add apps, websites, or files to open in order.";
+"拖入应用、网页或文件，按列表顺序依次打开。" = "Drop apps, websites, or files to open in order.";
 "拖动左侧手柄排序。目标失效时将跳过并汇总提示。" = "Drag the handles to reorder. Unavailable targets are skipped and reported together.";
 "搜索名称、分组、快捷键或目标" = "Search names, groups, shortcuts, or targets";
 "清除搜索" = "Clear search";
@@ -497,9 +498,9 @@
 "手输" = "Typed input";
 "所选文本" = "Selected text";
 "输入" = "Input";
-"请按 q={input} 的格式填写参数。值中的占位符只支持 {input}、{clipboard} 和 {selection}。普通花括号请写成 %7B 和 %7D。" = "Use a query like q={input}. Only {input}, {clipboard}, and {selection} are supported in values. Encode literal braces as %7B and %7D.";
+"路径和参数值只支持 {input}、{clipboard} 和 {selection}。参数格式如 q={input}，普通花括号请写成 %7B 和 %7D。" = "Use {input}, {clipboard}, or {selection} in paths and query values. Enter parameters like q={input}. Encode literal braces as %7B and %7D.";
 "当前动态参数无效。请先修正或移除现有参数，再更改网址。" = "The current query is invalid. Fix or remove the parameters before editing the URL.";
-"网址中只能使用一种动态来源。如需多种来源，请在「动态参数」中编辑。" = "Use one dynamic source in the URL. For multiple sources, edit Query parameters.";
+"网址中的查询参数只能使用一种动态来源。如需多种来源，请在「动态参数」中编辑。" = "Use one source in the URL query. For multiple sources, edit Query parameters.";
 "查询内容过长，请缩短后再试。" = "The query is too long. Shorten it and try again.";
 "没有可用的%@内容。" = "No content available for “%@”.";
 "替换后，触发时会向 %@ 发送新参数。\n\n原参数来源　%@\n新参数来源　%@" = "After replacement, triggering this action sends the new parameters to %@.\n\nPrevious sources  %@\nNew sources  %@";
@@ -544,3 +545,16 @@
 "GitHub 暂时无法提供更新信息，请稍后重试。" = "Update information is unavailable on GitHub. Please try again later.";
 "查看发布页" = "View Releases";
 "无法打开发布页，请检查默认浏览器。" = "Can’t open the release page. Check your default browser.";
+
+/* 拖入、分组直达和路径模板 */
+"知道了" = "Dismiss";
+"侧栏一次只能添加一项。请将多项拖到工作区。" = "Drop one item at a time in the sidebar. To add several at once, drop them into a workspace.";
+"无法读取拖入的文件或网址。" = "Couldn’t read the dropped file or URL.";
+"请选择不超过 64 KiB 的普通 .webloc 文件。" = "Choose a regular .webloc file no larger than 64 KiB.";
+"无法从 .webloc 文件中读取网址。" = "Couldn’t read a URL from this .webloc file.";
+"工作区网址不能包含动态占位符。" = "Workspace URLs can’t contain dynamic placeholders.";
+"已添加 %lld 项，跳过无效 %lld 项、重复 %lld 项、超限 %lld 项。" = "Added %lld. Skipped %lld invalid, %lld duplicate, and %lld over the limit. ";
+"可选，直接打开此分组" = "Optional. Open this group directly.";
+"清除直达快捷键" = "Clear direct shortcut";
+"打开分组「%@」" = "Open group “%@”";
+"网址路径也可使用 {input}、{clipboard} 和 {selection}。触发时会将内容发送给该网站。" = "You can also use {input}, {clipboard}, and {selection} in the URL path. Their values are sent to this site when triggered.";

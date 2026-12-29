@@ -179,7 +179,7 @@ final class FaviconCacheTests: XCTestCase {
 
     func testSharedDownloadSurvivesPartialCancellationAndPopulatesDiskCache() {
         withCache { fixture in
-            let first = try await fixture.request("http://EXAMPLE.test:8000/private?q=secret")
+            let first = try await fixture.request("http://EXAMPLE.test:8000/private/{clipboard}?q=secret#{selection}")
             try await until { await fixture.transport.urls.count == 1 }
             let second = try await fixture.request("example.test/page")
             first.cancel()

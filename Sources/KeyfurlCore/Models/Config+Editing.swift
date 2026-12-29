@@ -1,9 +1,15 @@
 import Foundation
 
+public extension Entry {
+    /// 分组可同时拥有单键和组合键，始终属于菜单树。
+    var isDirectAction: Bool { kind != .group && shortcut != nil }
+}
+
 /// 暂存绑定转换和同级换键，确认保存前不改动配置。
 public struct BindingDraft {
     public var entry: Entry {
         didSet {
+            if entry.kind == .group && entry.shortcut == nil && oldValue.shortcut != nil { entry.scope = .global }
             if entry.key != oldValue.key || entry.id != oldValue.id { swappedSiblingID = nil }
         }
     }
@@ -18,7 +24,7 @@ public struct BindingDraft {
     public init(_ entry: Entry, parent: UUID? = nil, global: Bool? = nil) {
         self.entry = entry
         self.parent = parent
-        self.global = global ?? (entry.shortcut != nil)
+        self.global = global ?? entry.isDirectAction
     }
 
     public var conversionIssue: String? {
@@ -66,11 +72,11 @@ public struct BindingDraft {
     }
 
     public func issue(in config: Config, occupied: Set<Shortcut>) -> String? {
-        if global, let shortcut = entry.shortcut {
+        if let shortcut = entry.shortcut {
             if occupied.contains(shortcut), !ConflictDetector.keepsBinding(entry, in: config.activeProfile) {
                 return tr("这个组合已由 macOS 使用，请换一个组合。")
             }
-            return ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id)
+            if let issue = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id) { return issue }
         }
         if let key = entry.key {
             if pendingSwap(in: config) != nil { return nil }
@@ -98,7 +104,7 @@ private extension Array where Element == Entry {
         var source: Int?
         var target: Int?
         for (index, item) in enumerated() {
-            guard let current = item.key, item.shortcut == nil, KeyMap.code(for: current) != nil,
+            guard let current = item.key, !item.isDirectAction, KeyMap.code(for: current) != nil,
                   used.insert(current).inserted else { return nil }
             if item.id == id { source = index }
             if current == key { target = index }
@@ -153,6 +159,13 @@ public extension Config {
 
     /// 在副本上编辑。跨级移动先移除旧节点，因此无法把分组移到自己或后代中。
     mutating func upsert(_ item: Entry, parent: UUID?, global: Bool) throws {
+        let candidate = try inserting(item, parent: parent, global: global)
+        try ConfigStore.validate(candidate)
+        self = candidate
+    }
+
+    // 预演时名称、目标和按键可能尚未填完，只投影位置，提交仍需完整校验。
+    internal func inserting(_ item: Entry, parent: UUID?, global: Bool) throws -> Config {
         guard !global || parent == nil else { throw EditError.invalidParent }
         var candidate = self
         let current = path(to: item.id)
@@ -176,8 +189,7 @@ public extension Config {
         } else {
             insert(&candidate.menu)
         }
-        try ConfigStore.validate(candidate)
-        self = candidate
+        return candidate
     }
 
     mutating func remove(id: UUID) {
@@ -195,7 +207,7 @@ public extension Config {
     /// 移除整棵子树后再定位落点，避免同层下标偏移，也让自身及后代无法充当落点。
     mutating func move(_ id: UUID, to placement: EntryPlacement) throws {
         guard let item = path(to: id).last else { throw EditError.invalidMove }
-        let direct = item.shortcut != nil
+        let direct = item.isDirectAction
         var candidate = self
         candidate.remove(id: id)
         let parent: UUID?
@@ -209,7 +221,7 @@ public extension Config {
         case .before(let anchor), .after(let anchor):
             let path = candidate.path(to: anchor)
             guard let target = path.last else { throw EditError.invalidMove }
-            guard direct == (target.shortcut != nil) else { throw EditError.incompatibleBinding }
+            guard direct == target.isDirectAction else { throw EditError.incompatibleBinding }
             parent = path.dropLast().last?.id
         }
 

@@ -38,7 +38,8 @@ Built natively with SwiftUI, AppKit, and macOS system services with **zero third
 
 - **Dual Launch Workflows**:
   - **Leader Menu**: Press `⌥ Space` (or an optional double-tap modifier) to show a non-activating translucent HUD and navigate nested groups up to 8 levels deep using single keys or arrow keys. Press `/` to search menu actions across the active profile with full key sequences.
-  - **Direct Global Shortcuts**: Bind global hotkeys—including Hyper combinations (`⌃⌥⇧⌘` + key)—to apps, files, folders, websites, and workspaces. Multiple actions can **share the same shortcut**: when only one applies to the current frontmost app it launches immediately; otherwise a paginated numeric palette appears.
+  - **Direct Global Shortcuts**: Bind global hotkeys—including Hyper combinations (`⌃⌥⇧⌘` + key)—to apps, files, folders, websites, and workspaces. Groups can keep their menu key and also have a shortcut that opens the submenu directly. Groups and actions can **share the same shortcut**. One match for the frontmost app opens immediately. Multiple matches appear in a paginated numeric palette.
+- **Drag to Add & Add Current App** — Drop an app, file, folder, HTTP(S) URL, or `.webloc` onto the Settings sidebar, or choose **Add Current App…** from the menu bar. Record a key and save the draft to apply the change.
 - **Profiles, App Scopes & Do Not Disturb**:
   - Organize up to 32 profiles (e.g. *Daily*, *Development*, *Presentation*) and switch on the fly via `Tab` at the HUD root or from the menu bar.
   - Scope direct shortcuts to *Global*, *Include specific apps*, or *Exclude specific apps*, with a live foreground preview in Settings and per-shortcut status diagnostics in the menu bar.
@@ -46,10 +47,10 @@ Built natively with SwiftUI, AppKit, and macOS system services with **zero third
 - **Quick Peek, Window Cycling & Workspaces**:
   - **Quick Peek**: Hold a direct app shortcut longer than 140 ms to temporarily reveal the app; release to return immediately to your previous window.
   - **Smart Toggle & Window Cycling** — Keyfurl unhides a hidden app first, leaving minimized windows alone. If no normal window is visible on the current Space, Keyfurl asks the app to reopen, much like clicking its Dock icon. The app decides which window to restore. Trigger the shortcut again with a window in front to hide the app, or enable *Cycle Windows* to cycle through its visible standard windows on the current Space.
-  - **Workspaces**: Launch up to 12 apps, websites, files, or folders in order with a single action, with batch selection from existing actions.
+  - **Workspaces**: Launch up to 12 apps, websites, files, or folders in order with a single action, with batch selection from existing actions or a multi-item drop.
 - **Browser Routing & Dynamic Queries**:
   - Route specific websites to Safari, Chrome, Arc, Brave, Edge, Firefox, or Orion, including verified local profile selection and private/incognito windows for Chrome, Brave, and Edge.
-  - Compose dynamic query templates with `{input}` (non-activating prompt), `{clipboard}` (plain text), and `{selection}` (Accessibility selected text), UTF-8 percent-encoded per value.
+  - Use `{input}` (non-activating prompt), `{clipboard}` (plain text), and `{selection}` (Accessibility selected text) in paths and query values together. For example, enter `https://github.com/org/repo/issues/{input}` as the URL and `q={selection}` in Query parameters. Each source is read once per trigger.
 - **Bilingual UI, Appearance & Custom Icons**:
   - Instant switching between Simplified Chinese and English, plus System, Light, and Dark appearance modes.
   - Interactive square image cropping into 128×128 PNG thumbnails, alongside on-demand HTTPS `/favicon.ico` caching for websites using automatic icons.
@@ -66,7 +67,8 @@ Keyfurl is intentionally constrained to stay predictable and safe:
 
 - **No Arbitrary Command Execution**: No shell commands, scripts, terminal launchers, AppleScript execution, or custom URL schemes. Every app, file, and folder target resolves symlinks and verifies its real type before launch, blocking executable scripts and disguised wrappers.
 - **Zero Telemetry & Minimal Event Access**: No analytics or background tracking. Single-key capture runs only while the HUD or palette is open and Accessibility is granted; keystrokes are never logged or persisted. Clipboard and selection values are read only on demand when a dynamic query fires.
-- **Safe Atomic Configuration**: Stored as formatted UTF-8 JSON at `~/Library/Application Support/Keyfurl/config.json` (currently `schemaVersion: 5`). Upgrading legacy configs (`v1`–`v4`) always writes a verified backup (`config-v<source>-<UUID>.bak`) first, and malformed or future-version configs stay strictly read-only.
+- **Safe Atomic Configuration**: Stored as formatted UTF-8 JSON at `~/Library/Application Support/Keyfurl/config.json` (currently `schemaVersion: 6`). Upgrading legacy configs (`v1`–`v5`) verifies a byte-for-byte backup (`config-v<source>-<UUID>.bak`) before atomic replacement and preserves the original modification time. Earlier versions cannot declare group shortcuts, group scopes, or path placeholders. Failed upgrades, unverifiable reads, and future versions stay read-only.
+- **Fixed Website Hosts** — Dynamic values are UTF-8 percent-encoded separately in path segments and query values. A slash in a value stays within its segment. Entire `.` and `..` segments become `%2E` and `%2E%2E`. The scheme, host, and port stay fixed. User information is disallowed. Fragments after `#` and encoded braces remain literal. Resolved URLs are limited to 16 KiB. Workspaces accept only static URLs.
 
 ---
 
@@ -128,9 +130,18 @@ If the HUD warns that **Secure Input is active**, leave the password field or se
 
 ---
 
+## Adding and opening items
+
+- Drop one item onto a group row, **Leader Menu**, or **Direct Shortcuts** to create a draft in that group, at the root, or in the direct list. A browser title supplies the name when available, otherwise the host is used. Keyfurl reads only the top-level HTTP(S) `URL` from a regular `.webloc` file up to 64 KiB and never opens it as a document. Drop multiple items into a workspace to append valid targets in order and see a summary of invalid, duplicate, or excess items.
+- Record or clear a group's direct shortcut in its trigger settings. The group and all its ancestors must be enabled. Its app scope and Do Not Disturb also apply. Choosing a group in the shared palette opens it in place. Use `←` or `⌫` to go up a level, `/` to search, and `Esc` to close. Copying a group clears direct shortcuts throughout the copied subtree.
+
+---
+
 ## Building from Source
 
 Requires macOS 14+ and Swift 5.9+ (either Xcode or standalone Command Line Tools; no third-party packages required for app builds).
+
+If standalone Command Line Tools report a missing `SwiftUIMacros` plugin and the macOS 26.5 SDK is installed, run `export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk` in the current terminal before building or testing.
 
 ### Local Build
 

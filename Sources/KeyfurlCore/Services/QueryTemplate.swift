@@ -24,8 +24,8 @@ public struct WebsiteAddressEdit {
         }
         let original = originalValue ?? entry.value
         do {
+            entry.value = original
             let replacement = try entry.updateWebsiteAddress(text)
-            if replacement != nil { entry.value = original }
             invalid = nil
             // 已拆出动态参数或等待确认时，下一次输入从新的草稿开始。
             originalValue = entry.value == text ? original : nil
@@ -46,6 +46,11 @@ public struct WebsiteAddressEdit {
 }
 
 public extension Entry {
+    var allQuerySources: Set<QuerySource> {
+        guard kind == .website else { return [] }
+        return (try? QueryTemplate.website(self).template.sources) ?? []
+    }
+
     /// 模板冲突时只返回候选，确认前不改动原草稿。片段中的问号属于页面内路由。
     mutating func updateWebsiteAddress(_ text: String) throws -> WebsiteQueryReplacement? {
         let scalars = text.unicodeScalars
@@ -53,8 +58,9 @@ public extension Entry {
         let parts = scalars[..<fragment].split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let base = String(parts[0])
         let parameters = parts.count == 2 ? String(parts[1]) : ""
-        guard !QuerySource.allCases.contains(where: { base.utf8.contains($0.token.utf8) })
-        else { throw QueryError.invalidTemplate }
+        if base.unicodeScalars.contains(where: { $0 == "{" || $0 == "}" }) {
+            _ = try QueryTemplate.website(Entry(kind: .website, value: base))
+        }
         // 仅在编辑时检查查询原文，拼错或未闭合的占位符也必须通过模板校验。
         guard parameters.unicodeScalars.contains(where: { $0 == "{" || $0 == "}" }) else {
             value = text
@@ -67,10 +73,10 @@ public extension Entry {
         candidate.value = base + String(scalars[fragment...])
         candidate.query = parameters
         if let query, query != parameters {
-            guard let old = try? QueryTemplate(query) else { throw QueryError.invalidExistingTemplate }
-            guard let host = URLNormalizer.normalize(candidate.value)?.host() else { throw QueryError.invalidURL }
+            guard (try? QueryTemplate(query)) != nil else { throw QueryError.invalidExistingTemplate }
+            guard let host = URLNormalizer.fixedHost(candidate.value) else { throw QueryError.invalidURL }
             return WebsiteQueryReplacement(candidate: candidate, host: host,
-                                           oldSources: old.sources, newSources: template.sources)
+                                           oldSources: allQuerySources, newSources: candidate.allQuerySources)
         }
         self = candidate
         return nil
@@ -96,9 +102,9 @@ public enum QueryError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidTemplate: tr("请按 q={input} 的格式填写参数。值中的占位符只支持 {input}、{clipboard} 和 {selection}。普通花括号请写成 %7B 和 %7D。")
+        case .invalidTemplate: tr("路径和参数值只支持 {input}、{clipboard} 和 {selection}。参数格式如 q={input}，普通花括号请写成 %7B 和 %7D。")
         case .invalidExistingTemplate: tr("当前动态参数无效。请先修正或移除现有参数，再更改网址。")
-        case .multipleAddressSources: tr("网址中只能使用一种动态来源。如需多种来源，请在「动态参数」中编辑。")
+        case .multipleAddressSources: tr("网址中的查询参数只能使用一种动态来源。如需多种来源，请在「动态参数」中编辑。")
         case .invalidURL: tr("请填写有效的 HTTP 或 HTTPS 网址。")
         case .tooLong: tr("查询内容过长，请缩短后再试。")
         case .missing(let source): tr("没有可用的\(source.title)内容。")
@@ -111,17 +117,17 @@ public struct QueryTemplate: Sendable {
     private enum Part: Sendable {
         case literal(String), source(QuerySource)
     }
-    private let parts: [Part]
-    public let sources: Set<QuerySource>
+    private var parts = [Part]()
+    private var path = [[Part]]()
+    public private(set) var sources = Set<QuerySource>()
     private static let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+    private static let pathLiteral = CharacterSet.urlPathAllowed.union(CharacterSet(charactersIn: "%;"))
     private static let limit = 16 * 1024
 
     public init(_ text: String) throws {
         guard text.utf8.count <= 4096 else { throw QueryError.tooLong }
         guard !text.contains("#"), !text.contains("?"), text.rangeOfCharacter(from: .controlCharacters) == nil
         else { throw QueryError.invalidTemplate }
-        var parts = [Part]()
-        var sources = Set<QuerySource>()
         for field in text.split(separator: "&", omittingEmptySubsequences: false) {
             guard let equals = field.firstIndex(of: "=") else { throw QueryError.invalidTemplate }
             let name = field[..<equals]
@@ -129,30 +135,63 @@ public struct QueryTemplate: Sendable {
             else { throw QueryError.invalidTemplate }
             let prefix = parts.isEmpty ? "" : "&"
             parts.append(.literal(prefix + Self.encodeLiteral(name) + "="))
-            var value = field[field.index(after: equals)...]
-            while let opening = value.firstIndex(of: "{") {
-                let literal = value[..<opening]
-                guard !literal.contains("}"), let closing = value[opening...].firstIndex(of: "}"),
-                      let source = QuerySource(rawValue: String(value[value.index(after: opening)..<closing]))
-                else { throw QueryError.invalidTemplate }
-                if !literal.isEmpty { parts.append(.literal(Self.encodeLiteral(literal))) }
-                sources.insert(source)
-                parts.append(.source(source))
-                value = value[value.index(after: closing)...]
-            }
-            guard !value.contains("}") else { throw QueryError.invalidTemplate }
-            if !value.isEmpty { parts.append(.literal(Self.encodeLiteral(value))) }
+            parts += try parse(field[field.index(after: equals)...], literal: Self.encodeLiteral)
         }
         guard !sources.isEmpty else { throw QueryError.invalidTemplate }
-        self.parts = parts
-        self.sources = sources
+    }
+
+    private init() {}
+
+    private mutating func parse(_ text: Substring, literal encode: (Substring) throws -> String) throws -> [Part] {
+        var result = [Part]()
+        var value = text
+        while let opening = value.firstIndex(of: "{") {
+            let literal = value[..<opening]
+            guard !literal.contains("}"), let closing = value[opening...].firstIndex(of: "}"),
+                  let source = QuerySource(rawValue: String(value[value.index(after: opening)..<closing]))
+            else { throw QueryError.invalidTemplate }
+            if !literal.isEmpty { result.append(.literal(try encode(literal))) }
+            sources.insert(source)
+            result.append(.source(source))
+            value = value[value.index(after: closing)...]
+        }
+        guard !value.contains("}") else { throw QueryError.invalidTemplate }
+        if !value.isEmpty { result.append(.literal(try encode(value))) }
+        return result
+    }
+
+    public static func website(_ entry: Entry) throws -> (base: URL, template: Self) {
+        let template = try entry.query.map(Self.init) ?? Self()
+        return try template.addingPath(from: entry.value)
+    }
+
+    private func addingPath(from raw: String) throws -> (base: URL, template: Self) {
+        guard let address = URLNormalizer.address(raw) else { throw QueryError.invalidURL }
+        var template = self
+        let path = address.path
+        if template.path.isEmpty && (path.contains("{") || path.contains("}")) {
+            guard path.utf8.count <= Self.limit else { throw QueryError.tooLong }
+            for segment in path.split(separator: "/", omittingEmptySubsequences: false) {
+                let parts = try template.parse(segment) { literal in
+                    // 保留已转义字节，禁止占位符拼出半个百分号转义。
+                    guard !literal.unicodeScalars.contains("%") || literal.range(of: "%(?![0-9a-fA-F]{2})", options: .regularExpression) == nil,
+                          let text = literal.addingPercentEncoding(withAllowedCharacters: Self.pathLiteral)
+                    else { throw QueryError.invalidTemplate }
+                    return text
+                }
+                template.path.append(parts)
+            }
+        }
+        return (address.url, template)
     }
 
     public func resolve(base: String, values: [QuerySource: String]) throws -> URL {
-        guard let url = URLNormalizer.normalize(base),
-              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw QueryError.invalidURL }
-        var query = components.percentEncodedQuery ?? ""
-        if !query.isEmpty { query.append("&") }
+        let site = try addingPath(from: base)
+        return try site.template.resolve(base: site.base, values: values)
+    }
+
+    public func resolve(base url: URL, values: [QuerySource: String]) throws -> URL {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw QueryError.invalidURL }
         var encoded = [QuerySource: String]()
         for source in sources {
             guard let value = values[source], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -160,14 +199,31 @@ public struct QueryTemplate: Sendable {
             guard value.utf8.count <= Self.limit else { throw QueryError.tooLong }
             encoded[source] = Self.encode(value)
         }
-        for part in parts {
-            switch part {
-            case .literal(let text): query += text
-            case .source(let source): query += encoded[source] ?? ""
+        func render(_ parts: [Part]) throws -> String {
+            var result = ""
+            for part in parts {
+                switch part {
+                case .literal(let text): result += text
+                case .source(let source): result += encoded[source] ?? ""
+                }
+                guard result.utf8.count <= Self.limit else { throw QueryError.tooLong }
             }
-            guard query.utf8.count <= Self.limit else { throw QueryError.tooLong }
+            return result
         }
-        components.percentEncodedQuery = query
+        if !path.isEmpty {
+            var rendered = ""
+            for (index, segment) in path.enumerated() {
+                if index > 0 { rendered += "/" }
+                let text = try render(segment)
+                rendered += text == "." ? "%2E" : text == ".." ? "%2E%2E" : text
+                guard rendered.utf8.count <= Self.limit else { throw QueryError.tooLong }
+            }
+            components.percentEncodedPath = rendered
+        }
+        if !parts.isEmpty {
+            let fixed = components.percentEncodedQuery ?? ""
+            components.percentEncodedQuery = (fixed.isEmpty ? "" : fixed + "&") + (try render(parts))
+        }
         guard let result = components.url, let checked = URLNormalizer.normalize(result.absoluteString),
               checked.host == url.host, checked.scheme == url.scheme, checked.port == url.port
         else { throw QueryError.invalidURL }

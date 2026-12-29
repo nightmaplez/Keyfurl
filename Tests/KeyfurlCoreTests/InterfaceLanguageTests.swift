@@ -17,6 +17,17 @@ final class InterfaceLanguageTests: XCTestCase {
         XCTAssertEqual(english.text("请填写有效的 HTTP 或 HTTPS 网址。"), "Enter a valid HTTP or HTTPS URL.")
     }
 
+    func testDropAndGroupEnglishLabelsAndCounts() {
+        let english = InterfaceLanguage.english
+        let name = "Safari · 100%"
+        XCTAssertEqual(english.text("添加当前应用（\(name)）…"), "Add Current App (Safari · 100%)…")
+        XCTAssertEqual(english.text("打开分组「\(name)」"), "Open group “Safari · 100%”")
+        let added = 1, invalid = 2, duplicates = 3, excess = 4
+        let summary = english.text("已添加 \(added) 项，跳过无效 \(invalid) 项、重复 \(duplicates) 项、超限 \(excess) 项。")
+        XCTAssertEqual(summary, "Added 1. Skipped 2 invalid, 3 duplicate, and 4 over the limit. ")
+        XCTAssertEqual(english.text("工作区网址不能包含动态占位符。"), "Workspace URLs can’t contain dynamic placeholders.")
+    }
+
     func testInterpolationKeepsArgumentsVerbatim() {
         let name = "通用设置 50% %@ %2F"
         let count = 12

@@ -10,7 +10,7 @@ public struct ImportPreview: Equatable, Sendable {
             // 作用域属于各条直达键。按名单类型分别汇总，保留标识符首次出现的写法。
             func apps(_ mode: ApplicationScope.Mode) -> [String] {
                 var seen = Set<String>()
-                return profile.hotkeys.filter { $0.scope.mode == mode }.flatMap { $0.scope.bundleIDs }
+                return profile.shortcutEntries.filter { $0.scope.mode == mode }.flatMap { $0.scope.bundleIDs }
                     .filter { seen.insert($0.lowercased()).inserted }
             }
             name = profile.name
@@ -44,10 +44,9 @@ public struct ImportPreview: Equatable, Sendable {
         func scan(_ entries: [Entry]) {
             for entry in entries {
                 if entry.kind == .group { scan(entry.children) }
-                guard entry.kind == .website, let query = entry.query,
-                      let template = try? QueryTemplate(query) else { continue }
-                let sources = template.sources.intersection([.clipboard, .selection])
-                guard !sources.isEmpty, let host = URLNormalizer.normalize(entry.value)?.host() else { continue }
+                guard entry.kind == .website, let site = try? QueryTemplate.website(entry) else { continue }
+                let sources = site.template.sources.intersection([.clipboard, .selection])
+                guard !sources.isEmpty, let host = site.base.host() else { continue }
                 byHost[host, default: []].formUnion(sources)
             }
         }

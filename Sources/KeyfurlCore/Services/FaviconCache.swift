@@ -58,7 +58,7 @@ public actor FaviconCache {
     }
 
     func imageData(for value: String) async -> Data? {
-        guard !Task.isCancelled, let host = URLNormalizer.normalize(value)?.host else { return nil }
+        guard !Task.isCancelled, let host = URLNormalizer.fixedHost(value) else { return nil }
         if let date = failures[host], date.timeIntervalSinceNow > -600 { return nil }
         let id = UUID()
         let cancelled = OSAllocatedUnfairLock(initialState: false)

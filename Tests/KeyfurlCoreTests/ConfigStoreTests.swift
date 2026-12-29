@@ -336,7 +336,7 @@ final class ConfigStoreTests: XCTestCase {
             Config(menu: [Entry(name: "分组", emoji: "🍏🍎", key: "a")]),
             Config(menu: [Entry(name: "分组", value: "/tmp", key: "a")]),
             Config(menu: [Entry(name: "站点", kind: .website, value: "example.org", key: "a", children: [site])]),
-            Config(menu: [Entry(name: "分组", key: "a", shortcut: shortcut)]),
+            Config(menu: [Entry(name: "网站", kind: .website, value: "example.com", key: "a", shortcut: shortcut)]),
             Config(menu: [direct]),
             Config(hotkeys: [site]),
             Config(hotkeys: [Entry(name: "分组", shortcut: shortcut)]),

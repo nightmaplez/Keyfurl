@@ -1,5 +1,6 @@
 import KeyfurlCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct WorkspaceEditor: View {
     @Bindable var editor: SettingsState
@@ -34,7 +35,7 @@ struct WorkspaceEditor: View {
             }.padding(.horizontal, 4)
             Card {
                 if targets.isEmpty {
-                    Label(tr("添加应用、网页或文件，按列表顺序依次打开。"), systemImage: "square.grid.2x2")
+                    Label(tr("拖入应用、网页或文件，按列表顺序依次打开。"), systemImage: "square.grid.2x2")
                         .font(.callout).foregroundStyle(.secondary).padding(.vertical, 20)
                 }
                 ForEach($editor.draft.targets) { $target in
@@ -42,6 +43,7 @@ struct WorkspaceEditor: View {
                     WorkspaceRow(editor: editor, target: $target, expanded: $expanded)
                 }
             }
+            .modifier(TargetDrop(editor: editor, destination: .workspace))
             if !targets.isEmpty, let issue = ConfigStore.targetIssue(for: editor.draft) {
                 Label(issue, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -215,13 +217,24 @@ private struct WorkspaceRow: View {
             }
         }
         .background(Color.accentColor.opacity(highlighted ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 8))
-        .dropDestination(for: String.self) { values, _ in
-            let prefix = "keyfurl-target:"
-            guard let string = values.first, string.hasPrefix(prefix),
-                  let from = UUID(uuidString: String(string.dropFirst(prefix.count))) else { return false }
+        .onDrop(of: [UTType.fileURL, .url, .plainText], isTargeted: $highlighted) { providers in
+            if providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.url.identifier) }) {
+                return editor.receiveDrop(providers, at: .workspace)
+            }
+            guard let provider = providers.first, provider.canLoadObject(ofClass: NSString.self) else { return false }
             let destination = target.id
-            return withAnimation(motion) { editor.draft.moveTarget(from, to: destination) }
-        } isTargeted: { highlighted = $0 }
+            let revision = editor.draftRevision
+            provider.loadObject(ofClass: NSString.self) { value, _ in
+                let prefix = "keyfurl-target:"
+                guard let text = value as? String, text.hasPrefix(prefix),
+                      let from = UUID(uuidString: String(text.dropFirst(prefix.count))) else { return }
+                Task { @MainActor in
+                    guard editor.draftRevision == revision else { return }
+                    withAnimation(motion) { _ = editor.draft.moveTarget(from, to: destination) }
+                }
+            }
+            return true
+        }
         .accessibilityAction(named: tr("上移")) { shift(-1) }
         .accessibilityAction(named: tr("下移")) { shift(1) }
     }

@@ -51,7 +51,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
                 let row = menu.addItem(withTitle: title, action: #selector(revealShortcut(_:)), keyEquivalent: "")
                 row.target = self
                 row.representedObject = status
-                row.toolTip = tr("在设置中定位此动作")
+                row.toolTip = tr("在设置中定位此项目")
             }
             return
         }
@@ -59,9 +59,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let app = NSWorkspace.shared.frontmostApplication
         let bundleID = app?.bundleIdentifier
         let config = model.config
-        func add(_ title: String, _ icon: String, _ action: Selector, key: String = "") {
+        func add(_ title: String, _ icon: String, _ action: Selector, key: String = "", target: URL? = nil) {
             let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
             entry.target = self
+            entry.representedObject = target
             entry.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         }
         add(tr("展开引导菜单"), "square.stack.3d.up", #selector(show))
@@ -94,6 +95,11 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
         menu.addItem(.separator())
         add(model.registrationIssues.isEmpty ? tr("设置…") : tr("设置…  ·  有快捷键未生效"), "gearshape", #selector(openSettings), key: ",")
+        if let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+           app.bundleIdentifier != Bundle.main.bundleIdentifier, let url = app.bundleURL,
+           let target = try? DroppedTarget.local(url, handlerID: ActionExecutor.handlerID), target.kind == .application {
+            add(tr("添加当前应用（\(target.name)）…"), "plus.app", #selector(addApplication(_:)), target: url)
+        }
         add(tr("检查更新…"), "arrow.triangle.2.circlepath", #selector(checkForUpdates))
         add(tr("退出 Keyfurl"), "power", #selector(quit), key: "q")
     }
@@ -112,6 +118,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard let id = sender.representedObject as? UUID else { return }
         model.switchProfile(to: id)
         if model.errorMessage != nil { settings.present() }
+    }
+    @objc private func addApplication(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        settings.addCurrentApplication(url)
     }
     @objc private func openSettings() { settings.present() }
     @objc private func checkForUpdates() { settings.checkForUpdates() }

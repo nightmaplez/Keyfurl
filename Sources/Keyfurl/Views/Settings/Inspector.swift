@@ -242,6 +242,20 @@ struct Inspector: View {
                           subtitle: editor.model.recording ? tr("按 Esc 取消录制") : leader || editor.global ? tr("点击右侧录制组合键") : tr("点击右侧录制单键")) {
                     Recorder(editor: editor)
                 }
+                if !leader && item.kind == .group {
+                    Divider()
+                    DetailRow(title: tr("直达快捷键"), subtitle: tr("可选，直接打开此分组")) {
+                        HStack(spacing: 8) {
+                            Recorder(editor: editor, groupShortcut: true)
+                            if item.shortcut != nil {
+                                IconButton(symbol: "xmark.circle", title: tr("清除直达快捷键")) {
+                                    editor.draft.shortcut = nil
+                                    editor.recordingIssue = nil
+                                }.disabled(editor.model.recording)
+                            }
+                        }
+                    }
+                }
                 if let issue = editor.bindingIssue {
                     VStack(alignment: .leading, spacing: 8) {
                         warning(issue)
@@ -269,7 +283,7 @@ struct Inspector: View {
                             .font(.callout).foregroundStyle(.secondary).padding(.bottom, 12)
                     }
                 }
-                if !leader && editor.global {
+                if !leader && (editor.global || item.shortcut != nil) {
                     Divider()
                     ScopeEditor(editor: editor)
                 }

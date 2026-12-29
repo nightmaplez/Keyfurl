@@ -32,6 +32,87 @@ let versionFourJSON = Data(#"""
 """#.utf8)
 
 final class MigrationTests: XCTestCase {
+    func testVersionFiveUpgradeRetainsIconTimestampAndVerifiesBackupBeforeRetry() throws {
+        var original = Config.sample
+        original.schemaVersion = 5
+        original.menu[0].customIcon = testIcon
+        let data = try JSONEncoder().encode(original)
+        try withOriginal(data) { file in
+            let date = Date(timeIntervalSince1970: 1_700_000_000)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+            XCTAssertEqual(try ConfigStore.load(from: file).schemaVersion, 6)
+            XCTAssertTrue(try backups(file).isEmpty)
+            XCTAssertThrowsError(try ConfigStore.loadActive(from: file) { _, _ in throw CocoaError(.fileWriteNoPermission) }) {
+                guard case ConfigReadError.migration = $0 else { return XCTFail("升级失败应只读") }
+            }
+            XCTAssertEqual(try Data(contentsOf: file), data)
+            let backup = try XCTUnwrap(backups(file).first)
+            XCTAssertTrue(backup.lastPathComponent.hasPrefix("config-v5-"))
+            let id = try XCTUnwrap(UUID(uuidString: String(backup.deletingPathExtension().lastPathComponent.dropFirst(10))))
+            XCTAssertEqual(id.uuid.6 >> 4, 8)
+            XCTAssertEqual(id.uuid.8 >> 6, 2)
+            let digits = id.uuidString.lowercased().filter { $0 != "-" }
+            let digest = ConfigSync.digest(data)
+            for (index, pair) in zip(digits, digest).enumerated() where index != 12 && index != 16 {
+                XCTAssertEqual(pair.0, pair.1)
+            }
+            XCTAssertEqual(try Data(contentsOf: backup), data)
+            try Data("bad".utf8).write(to: backup)
+            XCTAssertThrowsError(try ConfigStore.openActive(from: file))
+            XCTAssertEqual(try Data(contentsOf: file), data)
+            try data.write(to: backup)
+            var upgraded = original
+            upgraded.schemaVersion = 6
+            XCTAssertEqual(try ConfigStore.loadActive(from: file), upgraded)
+            XCTAssertEqual(try Data(contentsOf: file), try ConfigStore.encoded(upgraded))
+            XCTAssertEqual(try backups(file), [backup])
+            XCTAssertEqual(try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, date)
+        }
+    }
+
+    func testVersionSevenIsReadOnlyEvenForExport() throws {
+        let data = Data(#"{"schemaVersion":7}"#.utf8)
+        try withOriginal(data) { file in
+            XCTAssertThrowsError(try ConfigStore.openActive(from: file)) {
+                guard case ConfigReadError.future(7) = $0 else { return XCTFail("应只读保护未来版本") }
+            }
+            XCTAssertThrowsError(try ConfigStore.save(.sample, to: file))
+            XCTAssertEqual(try Data(contentsOf: file), data)
+            XCTAssertTrue(try backups(file).isEmpty)
+        }
+    }
+
+    func testEveryLegacyVersionRejectsGroupFieldsAndPathSourcesBeforeMigration() throws {
+        for version in 1...5 {
+            let site = Entry(name: "网站", kind: .website, value: "example.test/%7Binput%7D#x={clipboard}", key: "w")
+            let config = Config(schemaVersion: version, menu: [Entry(name: "分组", key: "g", children: [site])])
+            let encoded = try JSONEncoder().encode(config)
+            let decoded = try ConfigStore.decode(encoded)
+            XCTAssertEqual(decoded.menu[0].children[0].value, site.value)
+            XCTAssertTrue(decoded.menu[0].children[0].allQuerySources.isEmpty)
+            for source in QuerySource.allCases {
+                var dynamic = config
+                dynamic.menu[0].children[0].value = "example.test/" + source.token
+                XCTAssertThrowsError(try ConfigStore.decode(JSONEncoder().encode(dynamic)))
+            }
+            for field in ["shortcut", "scope"] {
+                let raw = String(decoding: encoded, as: UTF8.self)
+                    .replacingOccurrences(of: #""kind":"group""#, with: #""kind":"group","\#(field)":null"#)
+                XCTAssertThrowsError(try ConfigStore.decode(Data(raw.utf8)), field)
+            }
+            var direct = config
+            direct.menu[0].shortcut = Shortcut(key: "g", modifiers: [.option])
+            let source = try JSONEncoder().encode(direct)
+            try withOriginal(source) { file in
+                XCTAssertThrowsError(try ConfigStore.openActive(from: file)) {
+                    guard case ConfigReadError.migration = $0 else { return XCTFail("旧版字段非法，禁止覆盖") }
+                }
+                XCTAssertEqual(try Data(contentsOf: file), source)
+                XCTAssertTrue(try backups(file).isEmpty)
+            }
+        }
+    }
+
     func testVersionFourEmojiSurviveActiveUpgradeAndSave() throws {
         try withOriginal(versionFourJSON) { file in
             let loaded = try ConfigStore.openActive(from: file)

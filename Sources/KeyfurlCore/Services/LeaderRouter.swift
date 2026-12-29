@@ -25,12 +25,18 @@ public struct LeaderRouter: Sendable {
         self.init(config: Config(menu: menu))
     }
 
-    public init(config: Config) {
+    public init(config: Config, initialPath: [Entry] = []) {
         menu = config.menu
         profiles = config.profiles
         activeProfileID = config.activeProfileID
         supportsProfilePicker = profiles.count > 1 && !menu.contains { $0.enabled && $0.key == "tab" }
-        selectedID = menu.first(where: \.enabled)?.id
+        if let target = initialPath.last {
+            let current = config.path(to: target.id)
+            guard current.map(\.id) == initialPath.map(\.id), current.allSatisfy({ $0.enabled && $0.kind == .group })
+            else { isActive = false; return }
+            path = current
+        }
+        selectedID = (path.last?.children ?? menu).first(where: \.enabled)?.id
     }
 
     public var canChooseProfile: Bool {

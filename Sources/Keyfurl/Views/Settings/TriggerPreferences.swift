@@ -58,7 +58,7 @@ struct ShortcutPreviewSection: View {
 
     var body: some View {
         if editor.canPreviewShortcut,
-           let preview = ShortcutPreview(draft: editor.draft, in: editor.config, frontmost: frontmost) {
+           let preview = ShortcutPreview(draft: editor.draft, parent: editor.parent, in: editor.config, frontmost: frontmost) {
             Divider()
             DetailRow(title: tr("前台应用预演")) {
                 OptionPicker(tr("预演前台应用"), selection: $frontmost,
@@ -78,7 +78,7 @@ struct ShortcutPreviewSection: View {
                 case .noMatch:
                     Text(tr("不会触发任何动作"))
                 case .direct(let entry):
-                    Text(tr("直接触发「\(displayName(entry))」"))
+                    Text(entry.kind == .group ? tr("打开分组「\(displayName(entry))」") : tr("直接触发「\(displayName(entry))」"))
                 case .shared(let entries):
                     Label(tr("弹出选择面板（\(entries.count) 项）"), systemImage: "square.stack")
                     ForEach(entries) { entry in
@@ -102,7 +102,7 @@ struct ShortcutPreviewSection: View {
 
     private func explanation(_ reason: ShortcutPreview.InactiveReason?) -> String? {
         switch reason {
-        case .disabled: tr("当前动作已停用。")
+        case .disabled: tr("当前项目或上级分组已停用。")
         case .notIncluded: tr("前台应用不在当前动作的包含名单中。")
         case .excluded: tr("前台应用在当前动作的排除名单中。")
         case .quiet, nil: nil

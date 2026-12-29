@@ -87,6 +87,7 @@ public enum ConfigStore {
                 // 旧版没有图片字段，不接收旧配置中的同名扩展。
                 config.schemaVersion = 5
             }
+            if config.schemaVersion == 5 { config.schemaVersion = 6 }
             try validate(config)
             return config
         } catch let DecodingError.keyNotFound(key, _) {
@@ -296,7 +297,7 @@ public enum ConfigStore {
                     throw Problem(tr("「\(entry.name)」只能使用一个表情作为图标。"))
                 }
                 if let issue = targetIssue(for: entry) { throw Problem(tr("「\(entry.name)」\(issue)")) }
-                if !entry.scope.isValid || (depth != 0 && entry.scope != .global) {
+                if !entry.scope.isValid || (entry.shortcut == nil && entry.scope != .global) {
                     throw Problem(tr("只有直达快捷键可限定作用域，请选择有效且不重复的应用。"))
                 }
                 if depth != 0 && entry.applicationMode == .quickPeek {
@@ -309,8 +310,12 @@ public enum ConfigStore {
                     }
                     conflict = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id)
                 } else {
-                    guard entry.shortcut == nil, let key = entry.key else {
+                    guard entry.kind == .group || entry.shortcut == nil, let key = entry.key else {
                         throw Problem(tr("请为菜单中的「\(entry.name)」设置一个单键。"))
+                    }
+                    if let shortcut = entry.shortcut,
+                       let issue = ConflictDetector.issue(for: shortcut, in: config, excluding: entry.id) {
+                        throw Problem(tr("「\(entry.name)」\(issue)"))
                     }
                     conflict = ConflictDetector.issue(for: key, among: entries, excluding: entry.id)
                 }
@@ -346,6 +351,7 @@ public enum ConfigStore {
             var ids = Set<UUID>()
             for (index, target) in entry.targets.enumerated() {
                 guard ids.insert(target.id).inserted else { return tr("工作区中有重复的目标标识符。") }
+                if target.hasPlaceholder { return tr("工作区网址不能包含动态占位符。") }
                 if let issue = targetIssue(for: target.entry) { return tr("第 \(index + 1) 项，\(issue)") }
             }
             return nil
@@ -358,11 +364,9 @@ public enum ConfigStore {
                     return tr("浏览器资料目录无效。")
                 }
             }
-            if let query = entry.query {
-                do { _ = try QueryTemplate(query) }
-                catch { return error.localizedDescription }
-            }
-            return URLNormalizer.normalize(entry.value) == nil ? tr("请填写有效的 HTTP 或 HTTPS 网址。") : nil
+            do { _ = try QueryTemplate.website(entry) }
+            catch { return error.localizedDescription }
+            return nil
         case .application, .file:
             guard entry.value.hasPrefix("/"), !entry.value.hasPrefix("//"), !entry.value.contains("\0") else {
                 return tr("请选择本地绝对路径。")
@@ -374,7 +378,7 @@ public enum ConfigStore {
                 return ext == "app" ? nil : tr("请选择 .app 应用。")
             }
             // 普通目录也可能名为 Next.js。尾斜线声明目录，执行时必须核实实际类型。
-            let directory = entry.value.hasSuffix("/") && !["app", "scptd", "workflow", "action", "pkg", "mpkg"].contains(ext)
+            let directory = entry.value.hasSuffix("/") && !["app", "scptd", "workflow", "action", "pkg", "mpkg", "webloc", "inetloc", "url"].contains(ext)
             return !directory && blockedExtensions.contains(ext) ? tr("请选取普通文档或文件夹。") : nil
         }
     }

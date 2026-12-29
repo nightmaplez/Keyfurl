@@ -93,7 +93,7 @@ final class ImportPreviewTests: XCTestCase {
         }
     }
 
-    func testLocalAndInternationalHostsIgnorePlaceholdersOutsideTheQueryTemplate() throws {
+    func testLocalAndInternationalHostsIncludePathsButIgnoreFragments() throws {
         let config = Config(menu: [
             Entry(name: "本机", kind: .website, value: "localhost:8080/{selection}", key: "a", query: "q={clipboard}"),
             Entry(name: "国际", kind: .website, value: "例子.测试/#q={clipboard}", key: "b", query: "q={selection}")
@@ -101,7 +101,7 @@ final class ImportPreviewTests: XCTestCase {
         try ConfigStore.validate(config)
         let destinations = ImportPreview(config).destinations
         XCTAssertEqual(destinations.map(\.host), ["localhost", "xn--fsqu00a.xn--0zwm56d"])
-        XCTAssertEqual(destinations.map(\.sources), [[.clipboard], [.selection]])
+        XCTAssertEqual(destinations.map(\.sources), [[.clipboard, .selection], [.selection]])
     }
 
     func testProfilesKeepOrderAndSeparatePerHotkeyIncludeAndExcludeLists() throws {

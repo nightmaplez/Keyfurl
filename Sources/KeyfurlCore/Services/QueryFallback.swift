@@ -24,6 +24,6 @@ public struct QueryFallback: Sendable {
     public func resolve(_ submission: String?) throws -> URL {
         guard let submission, !submission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { throw CancellationError() }
-        return try template.resolve(base: base.absoluteString, values: [.selection: submission])
+        return try template.resolve(base: base, values: [.selection: submission])
     }
 }

@@ -8,14 +8,13 @@ public enum BindingLookup {
     }
 
     public static func matches(for shortcut: Shortcut, in config: Config) -> [Match] {
-        if !shortcut.modifiers.isEmpty {
-            return config.hotkeys.filter { $0.shortcut == shortcut }.map { Match(entry: $0, groups: []) }
-        }
-
-        var matches: [Match] = []
+        let single = shortcut.modifiers.isEmpty
+        var matches = single ? [] : config.hotkeys.filter { $0.shortcut == shortcut }.map { Match(entry: $0, groups: []) }
         func visit(_ entries: [Entry], groups: [Entry]) {
             for entry in entries {
-                if entry.key == shortcut.key { matches.append(Match(entry: entry, groups: groups)) }
+                if single ? entry.key == shortcut.key : entry.shortcut == shortcut {
+                    matches.append(Match(entry: entry, groups: groups))
+                }
                 if entry.kind == .group { visit(entry.children, groups: groups + [entry]) }
             }
         }

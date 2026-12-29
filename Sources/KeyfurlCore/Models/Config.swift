@@ -109,6 +109,15 @@ public struct Entry: Identifiable, Codable, Equatable, Sendable {
         name = try fields.decode(String.self, forKey: .name)
         kind = try fields.decode(EntryKind.self, forKey: .kind)
         value = try fields.decodeIfPresent(String.self, forKey: .value) ?? ""
+        if decoder.sourceVersion < 6 {
+            if kind == .group, fields.contains(.shortcut) || fields.contains(.scope) {
+                throw DecodingError.dataCorruptedError(forKey: .kind, in: fields, debugDescription: "旧版分组不支持直达快捷键和作用域。")
+            }
+            if kind == .website, let path = URLNormalizer.address(value)?.path,
+               QuerySource.allCases.contains(where: { path.utf8.contains($0.token.utf8) }) {
+                throw DecodingError.dataCorruptedError(forKey: .value, in: fields, debugDescription: "旧版不支持路径占位符。")
+            }
+        }
         emoji = try fields.decodeIfPresent(String.self, forKey: .emoji)
         customIcon = decoder.sourceVersion >= 5 ? try fields.decodeIfPresent(CustomIcon.self, forKey: .customIcon) : nil
         enabled = try fields.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
@@ -161,7 +170,7 @@ public struct Entry: Identifiable, Codable, Equatable, Sendable {
 }
 
 public struct Config: Codable, Equatable, Sendable {
-    public static let currentVersion = 5
+    public static let currentVersion = 6
     public var schemaVersion: Int
     public var leader: Shortcut
     public var profiles: [LauncherProfile]

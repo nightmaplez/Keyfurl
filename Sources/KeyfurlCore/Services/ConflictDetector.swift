@@ -31,7 +31,7 @@ public enum ConflictDetector {
         guard !shortcut.modifiers.isEmpty else { return tr("请同时按住 ⌘、⌥、⌃ 或 ⇧ 中的至少一个键。") }
         guard KeyMap.code(for: shortcut.key) != nil else { return tr("暂不支持该按键，请换一个键。") }
         if !editingLeader && config.leader == shortcut { return tr("这个组合已用作引导键。") }
-        if editingLeader, let other = config.profiles.lazy.flatMap(\.hotkeys).first(where: { $0.shortcut == shortcut }) {
+        if editingLeader, let other = config.profiles.lazy.flatMap(\.shortcutEntries).first(where: { $0.shortcut == shortcut }) {
             return tr("「\(other.name)」已使用这个快捷键。")
         }
         return nil
@@ -39,7 +39,7 @@ public enum ConflictDetector {
 
     public static func sharedEntries(for entry: Entry, in config: Config) -> [Entry] {
         guard let shortcut = entry.shortcut else { return [] }
-        return config.hotkeys.filter {
+        return config.shortcutEntries.filter {
             $0.id != entry.id && $0.shortcut == shortcut && entry.scope.intersects($0.scope, excluding: config.doNotDisturb)
         }
     }
@@ -50,7 +50,7 @@ public enum ConflictDetector {
         if occupied.contains(candidate.leader), candidate.leader != existing?.leader { return candidate.leader }
         for profile in candidate.profiles {
             let previous = existing?.profiles.first { $0.id == profile.id }
-            for entry in profile.hotkeys {
+            for entry in profile.shortcutEntries {
                 guard let shortcut = entry.shortcut, occupied.contains(shortcut) else { continue }
                 if !keepsBinding(entry, in: previous) { return shortcut }
             }
@@ -59,7 +59,7 @@ public enum ConflictDetector {
     }
 
     public static func keepsBinding(_ entry: Entry, in profile: LauncherProfile?) -> Bool {
-        guard let original = profile?.hotkeys.first(where: { $0.id == entry.id }) else { return false }
+        guard let original = profile?.shortcutEntries.first(where: { $0.id == entry.id }) else { return false }
         return original.shortcut == entry.shortcut && (original.enabled || !entry.enabled)
     }
 

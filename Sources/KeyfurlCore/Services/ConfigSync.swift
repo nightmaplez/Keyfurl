@@ -87,13 +87,16 @@ public enum ConfigSync {
             revision = SyncRevision(digest: ConfigSync.digest(canonical), date: date)
         }
 
-        // v4 与 v5 的旧字段编码相同。保留全部字段复算旧摘要，新增图片也会被识别为编辑。
+        // 保留全部字段复算旧摘要，新增字段仍会被识别为编辑。
         func matches(_ baseline: String?) throws -> Bool {
             guard let baseline else { return false }
             if revision.digest == baseline { return true }
             var legacy = config
-            legacy.schemaVersion = 4
-            return try ConfigSync.digest(ConfigStore.canonicalData(legacy)) == baseline
+            for version in [5, 4] {
+                legacy.schemaVersion = version
+                if try ConfigSync.digest(ConfigStore.canonicalData(legacy)) == baseline { return true }
+            }
+            return false
         }
     }
 

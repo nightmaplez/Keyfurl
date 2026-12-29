@@ -85,6 +85,8 @@ struct WebsiteFields: View {
                 Text(tr("触发时将参数内容发送给该网站。用 & 分隔多个参数。"))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            Text(tr("网址路径也可使用 {input}、{clipboard} 和 {selection}。触发时会将内容发送给该网站。"))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let issue {
                 Label(issue, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true)

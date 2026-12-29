@@ -50,7 +50,8 @@ struct CreateMenu: View {
     func copyOptions(_ entries: [Entry], path: String = "") -> [(entry: Entry, title: String)] {
         var options: [(Entry, String)] = []
         for entry in entries {
-            let keys = entry.shortcut?.symbols.joined() ?? KeyMap.label(for: entry.key ?? "")
+            let keys = [entry.key.map(KeyMap.label(for:)), entry.shortcut?.symbols.joined()]
+                .compactMap { $0 }.joined(separator: " · ")
             // 先限制每段显示名，再传给子项。按标量截断也能限制超长的组合字符。
             let prefix = entry.name.unicodeScalars.prefix(24)
             let name = prefix.endIndex == entry.name.endIndex ? entry.name : String(prefix) + "…"
@@ -71,7 +72,7 @@ private struct TreeRow: Identifiable {
 extension Entry {
     func matchesSidebarSearch(_ query: String) -> Bool {
         guard !query.isEmpty else { return true }
-        let keys = shortcut?.symbols.joined() ?? key ?? ""
+        let keys = (key ?? "") + (shortcut?.symbols.joined() ?? "")
         return ([name, value, keys] + targets.map(\.value)).contains { $0.localizedStandardContains(query) }
     }
 }
@@ -182,7 +183,7 @@ struct Sidebar: View {
         let canMove = editor.canMoveEntries
         HStack(spacing: 8) {
             Text(global ? tr("直达快捷键") : tr("引导键菜单")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                .help(global ? tr("拖动直达快捷键可调整顺序") : tr("拖到这里可移回菜单最外层"))
+                .help(global ? tr("拖入目标创建直达草稿，拖动已有快捷键调整顺序") : tr("拖入目标创建根层草稿，拖动菜单项可移回最外层"))
             if !global {
                 Button { editor.navigate(to: .leader) } label: {
                     Keycaps(symbols: editor.config.leader.symbols, height: 19)
@@ -197,10 +198,11 @@ struct Sidebar: View {
         .padding(.leading, 8).padding(.trailing, 4).padding(.vertical, 4)
         .contentShape(Rectangle())
         .background { if !global && canMove { SidebarFrame(item: nil, depth: 0) } }
+        .modifier(TargetDrop(editor: editor, destination: global ? .direct : .root))
         .padding(.top, 16)
         if let shortcut = editor.bindingFilter {
             let matches = BindingLookup.matches(for: shortcut, in: editor.config)
-            if matches.isEmpty { emptySection }
+            if matches.isEmpty { emptySection(global: global) }
             ForEach(matches) { match in
                 let keys = match.groups.compactMap(\.key).map(KeyMap.label(for:)).joined(separator: " → ")
                 SidebarRow(editor: editor, item: match.entry, path: keys.isEmpty ? "" : "\(keys) · \(match.path)",
@@ -209,7 +211,7 @@ struct Sidebar: View {
             }
         } else {
             let rows = rows(in: global ? editor.config.hotkeys : editor.config.menu)
-            if rows.isEmpty { emptySection }
+            if rows.isEmpty { emptySection(global: global) }
             ForEach(rows) { row in
                 SidebarRow(editor: editor, item: row.item, depth: row.depth,
                            open: editor.isFiltering || editor.expanded.contains(row.id)) {
@@ -224,9 +226,10 @@ struct Sidebar: View {
         }
     }
 
-    private var emptySection: some View {
+    private func emptySection(global: Bool) -> some View {
         Text(editor.isFiltering ? tr("没有匹配的项目") : tr("点按 ＋ 添加项目"))
-            .font(.system(size: 12)).foregroundStyle(.tertiary).frame(height: 40)
+            .font(.system(size: 12)).foregroundStyle(.tertiary).frame(maxWidth: .infinity).frame(height: 40)
+            .modifier(TargetDrop(editor: editor, destination: global ? .direct : .root))
     }
 
     private func rows(in entries: [Entry], depth: Int = 0) -> [TreeRow] {
@@ -279,8 +282,11 @@ private struct SidebarRow: View {
                     if item.scope.mode != .global {
                         Image(symbol: "app.badge", size: 10).help(tr("已限定生效应用"))
                     }
-                    Keycaps(symbols: item.shortcut?.symbols ?? [KeyMap.label(for: item.key ?? "")], height: 20)
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    Group {
+                        if let shortcut = item.shortcut { Keycaps(symbols: shortcut.symbols, height: 20) }
+                        if let key = item.key { Keycaps(symbols: [KeyMap.label(for: key)], height: 20) }
+                    }
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
         }
@@ -307,6 +313,8 @@ private struct SidebarRow: View {
             Divider()
             Button(tr("删除"), role: .destructive) { editor.remove(item) }
         }
+        .modifier(TargetDrop(editor: editor, destination: item.kind == .group ? .group(item.id)
+                                                            : item.isDirectAction ? .direct : .root))
         .help(helpText)
     }
 
@@ -339,6 +347,11 @@ private struct SidebarFrames: PreferenceKey {
 
 struct SidebarDrop: Equatable {
     static let rowHeight: CGFloat = 38
+    static var highlight: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Color.accentColor.opacity(0.12))
+            .strokeBorder(Color.accentColor, lineWidth: 1.5)
+    }
     let item: Entry?
     let depth: Int
     let frame: CGRect
@@ -441,9 +454,7 @@ private struct SidebarDrag: ViewModifier {
     @ViewBuilder private func indicator(for placement: EntryPlacement) -> some View {
         switch placement {
         case .inside, .root:
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.accentColor.opacity(0.12))
-                .strokeBorder(Color.accentColor, lineWidth: 1.5)
+            SidebarDrop.highlight
         case .before:
             insertionLine.frame(maxHeight: .infinity, alignment: .top)
         case .after:

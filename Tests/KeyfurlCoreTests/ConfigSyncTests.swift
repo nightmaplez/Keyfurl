@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import KeyfurlCore
+@testable import KeyfurlCore
 
 final class ConfigSyncTests: XCTestCase {
     private let first = Date(timeIntervalSince1970: 1_770_000_000)
@@ -16,6 +16,23 @@ final class ConfigSyncTests: XCTestCase {
     private func save(_ config: Config, at date: Date, to url: URL) throws {
         try ConfigStore.save(config, to: url)
         try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+    }
+
+    func testVersionFiveBaselineSurvivesUpgradeWithoutHidingGroupShortcutEdit() throws {
+        try withFiles { local, remote in
+            var legacy = Config.sample
+            legacy.schemaVersion = 5
+            let data = try ConfigStore.canonicalData(legacy)
+            try data.write(to: local)
+            try FileManager.default.setAttributes([.modificationDate: later], ofItemAtPath: local.path)
+            let loaded = try ConfigStore.loadActive(from: local)
+            var edited = loaded
+            edited.menu[0].shortcut = .init(key: "d", modifiers: [.option])
+            try save(edited, at: first, to: remote)
+            let result = try ConfigSync.reconcile(local: local, expected: loaded, remote: remote, common: ConfigSync.digest(data))
+            XCTAssertEqual(result.plan, .download(conflict: false))
+            XCTAssertEqual(result.incoming, edited)
+        }
     }
 
     func testVersionFourUpgradeKeepsEditTimeAndRecognizesBothOldBaselines() throws {
