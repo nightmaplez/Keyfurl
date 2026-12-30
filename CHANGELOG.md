@@ -5,6 +5,19 @@ All notable changes to Keyfurl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-30
+
+### Added
+
+- 可以把应用、文件、文件夹和 HTTP(S) 链接拖入设置侧栏来预填草稿，也可以从菜单栏选择「添加当前应用…」。不超过 64 KiB 的普通 `.webloc` 文件只提取其中的 HTTP(S) 网址。工作区支持按序批量拖入、自动去重和 12 项上限，并汇总跳过的无效、重复与超限项。
+- 网址路径段现在支持 `{input}`、`{clipboard}` 和 `{selection}`，与查询模板合并后，每种来源只解析一次。协议、主机、端口和片段保持固定，动态生成的点段（`.` 或 `..`，含编码形式）会在打开前被拦截。
+- 分组可以绑定带前台应用作用域的全局直达快捷键，在共享面板中选中后原地展开。新建或编辑分组时，可只绑定菜单单键、只绑定直达快捷键，或同时绑定两者。分组的直达键也可在按键查找和菜单栏状态中定位。
+- 菜单栏与通用设置新增「检查更新…」，可手动检查 GitHub 上的最新正式版。
+
+### Changed
+
+- 配置格式由 v5 升至 v6。首次升级自动备份原配置（`config-v5-*.bak`），并保留旧版网址路径中的字面花括号。升级失败、配置损坏或版本过新时继续保持只读保护。
+
 ## [1.0.1] - 2026-12-29
 
 ### Fixed
@@ -29,5 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Safe Configuration & Optional iCloud Sync**: Atomic JSON storage (`schemaVersion: 5`) with automatic pre-migration backups (`v1`–`v4`), read-only protection for malformed/future configs, import preview, and opt-in iCloud Documents sync for properly signed builds.
 - **Strict Security Boundaries**: No shell, script, terminal, AppleScript, or custom URL scheme execution; symlinks and targets are validated before launch.
 
+[1.1.0]: https://github.com/nightmaplez/Keyfurl/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/nightmaplez/Keyfurl/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/nightmaplez/Keyfurl/releases/tag/v1.0.0
